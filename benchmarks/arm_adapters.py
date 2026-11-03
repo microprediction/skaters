@@ -1152,6 +1152,93 @@ def learned_dists(ch, h=1, which="mixture"):
     return out
 
 
+# ---- classical baselines, refit at EVERY step (#site: online classical) ------
+# The published suites fit their classical baselines once at the window origin;
+# our older studies refit every 25 steps and froze the variance in between.
+# These canonical arms refit on the trailing history before every forecast, so
+# each predictive uses everything observed so far: the classical rows are as
+# online as laplace. Seasonal period by corpus (ARM_CORPUS): monthly 12, hourly
+# 24, otherwise none (AutoETS cannot carry 52; weekly is non-seasonal here).
+CLASSICAL_FIT_WIN = int(os.environ.get("CLASSICAL_FIT_WIN", 750))
+
+
+def _season():
+    c = os.environ.get("ARM_CORPUS", "")
+    return {"monthly": 12, "m4-hourly": 24}.get(c, 1)
+
+
+def statsforecast_dists(ch, h=1, model="AutoARIMA"):
+    """TEST per-step Gaussian predictives from a statsforecast model refit every
+    step (rolling CV, refit=1), the 90% band read as the Gaussian scale.
+    AutoARIMA's order search at every step costs minutes per series, so its
+    order (p,d,q)(P,D,Q) is chosen once by AutoARIMA on the pre-test history and
+    the coefficients are re-estimated at every step."""
+    import pandas as pd
+    import warnings
+    from statsforecast import StatsForecast
+    from statsforecast.models import ARIMA, AutoARIMA, AutoETS, AutoTheta
+    import bench_core as bc
+    y = np.asarray(ch, float)[-(CLASSICAL_FIT_WIN + TEST + h):]
+    n = len(y)
+    m = _season()
+    def _arima():
+        pre = y[:n - TEST]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            a = AutoARIMA(season_length=m).fit(pre)
+        p_, q_, P_, Q_, mm, d_, D_ = a.model_["arma"][:7]
+        coef = a.model_.get("coef", {})
+        return ARIMA(order=(p_, d_, q_), season_length=max(int(mm), 1), seasonal_order=(P_, D_, Q_),
+                     include_mean="intercept" in coef, include_drift="drift" in coef, alias="AutoARIMA")
+    mk = {"AutoARIMA": _arima,
+          "AutoETS": lambda: AutoETS(season_length=min(m, 24)),
+          "AutoTheta": lambda: AutoTheta(season_length=m)}[model]
+    df = pd.DataFrame({"unique_id": "s", "ds": pd.date_range("2000-01-01", periods=n, freq="D"), "y": y})
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            sf = StatsForecast(models=[mk()], freq="D", n_jobs=1)
+            cv = sf.cross_validation(df=df, h=h, step_size=1, n_windows=TEST, level=[90],
+                                     refit=1).sort_values(["cutoff", "ds"])
+    except Exception:                                   # noqa: BLE001
+        return None
+    name = cv.columns[[c for c in range(len(cv.columns)) if cv.columns[c] not in
+                       ("unique_id", "ds", "cutoff", "y")][0]]
+    out = []
+    for cutoff, g in cv.groupby("cutoff", sort=True):
+        r = g.iloc[h - 1]
+        out.append(bc.gauss_dist(float(r[name]), float(r[f"{name}-lo-90"]), float(r[f"{name}-hi-90"])))
+    return out if len(out) == TEST else None
+
+
+def garch_t_dists(ch, h=1):
+    """TEST per-step GARCH(1,1)-t predictives on the changes, refit every step
+    on the trailing window (one-step only)."""
+    if h != 1:
+        return None
+    import warnings
+    from arch import arch_model
+    import bench_core as bc
+    y = np.asarray(ch, float); n = len(y)
+    start = n - TEST
+    sc = 1.0 / (np.std(y[:start]) or 1.0); ys = y * sc
+    out = []
+    for t in range(start, n):
+        hist = ys[max(0, t - CLASSICAL_FIT_WIN):t]
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                r = arch_model(hist, mean="Constant", vol="GARCH", p=1, q=1, dist="t",
+                               rescale=False).fit(disp="off", options={"maxiter": 200})
+            f = r.forecast(horizon=1, reindex=False)
+            mu = float(f.mean.values[-1, 0]); var = float(f.variance.values[-1, 0])
+            nu = float(r.params["nu"])
+        except Exception:                               # noqa: BLE001
+            return None
+        out.append(bc.student_t_dist(mu, var, nu).scale(1.0 / sc))
+    return out
+
+
 def make_registry(h=1):
     return {
         # forecastability decomposition (#250): unconditional, signed CPS, normalized CPS
@@ -1202,6 +1289,11 @@ def make_registry(h=1):
         "PyMC":        lambda ch: pymc_dists(ch, h),
         "laplace@PyMC": lambda ch: lap_pymc_sandwich(ch, h),   # laplace base, PyMC on its normal scores
         "NPTS":        lambda ch: npts_dists(ch, h),
+        # classical baselines, refit every step (as online as laplace)
+        "AutoARIMA":   lambda ch: statsforecast_dists(ch, h, "AutoARIMA"),
+        "AutoETS":     lambda ch: statsforecast_dists(ch, h, "AutoETS"),
+        "AutoTheta":   lambda ch: statsforecast_dists(ch, h, "AutoTheta"),
+        "GARCH-t":     lambda ch: garch_t_dists(ch, h),
         "Chronos":     lambda ch: fs.chronos_dists(ch, h),
         "TimesFM":     lambda ch: fs.timesfm_dists(ch, h),
         "TimesFM3":    lambda ch: fs.timesfm3_dists(ch, h),
