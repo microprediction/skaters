@@ -67,6 +67,13 @@ def train_series():
     series = [(sid, title, ch) for sid, title, ch in ra.iter_series(CORPUS)
               if ra.regime(title) == "econ" and split_of(sid) == "train"]
     series = [x for x in series if len(x[2][-HIST:]) >= ra.MINLEN]
+    # LT_EXTRA: comma list of extra corpora used whole for training (never
+    # validated on), e.g. weekly-aug from weekly_augment.py (leak-checked)
+    for extra in [e for e in os.environ.get("LT_EXTRA", "").split(",") if e]:
+        add = [x for x in ra.iter_series(extra) if ra.regime(x[1]) == "econ"
+               and len(x[2][-HIST:]) >= ra.MINLEN]
+        print(f"[learned_train] + {len(add)} training series from {extra}", flush=True)
+        series += add
     if SHUFFLE:
         import random
         random.Random(SEED).shuffle(series)
@@ -158,6 +165,10 @@ def main():
     opt = torch.optim.Adam(params, lr=LR)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     history, first_epoch, start_at = [], 1, 0
+    if os.environ.get("LT_INIT", "") and os.path.exists(os.environ["LT_INIT"]) and not (RESUME and os.path.exists(RESUME)):
+        # start a fresh pass from another run's weights (no progress or optimizer carried over)
+        model.load_state_dict(torch.load(os.environ["LT_INIT"], map_location="cpu", weights_only=False)["state_dict"])
+        print(f"[learned_train] weights initialised from {os.environ['LT_INIT']}", flush=True)
     if RESUME and os.path.exists(RESUME):
         ck = torch.load(RESUME, map_location="cpu", weights_only=False)
         model.load_state_dict(ck["state_dict"])
