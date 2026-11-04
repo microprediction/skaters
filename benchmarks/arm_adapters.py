@@ -1207,7 +1207,10 @@ def statsforecast_dists(ch, h=1, model="AutoARIMA"):
     out = []
     for cutoff, g in cv.groupby("cutoff", sort=True):
         r = g.iloc[h - 1]
-        out.append(bc.gauss_dist(float(r[name]), float(r[f"{name}-lo-90"]), float(r[f"{name}-hi-90"])))
+        mu, lo, hi = float(r[name]), float(r[f"{name}-lo-90"]), float(r[f"{name}-hi-90"])
+        if not (math.isfinite(mu) and math.isfinite(lo) and math.isfinite(hi)):
+            return None                                  # the fit failed on this series: not scored
+        out.append(bc.gauss_dist(mu, lo, hi))
     return out if len(out) == TEST else None
 
 
@@ -1235,6 +1238,8 @@ def garch_t_dists(ch, h=1):
             nu = float(r.params["nu"])
         except Exception:                               # noqa: BLE001
             return None
+        if not (math.isfinite(mu) and math.isfinite(var) and var > 0 and math.isfinite(nu)):
+            return None                                  # the fit failed on this series: not scored
         out.append(bc.student_t_dist(mu, var, nu).scale(1.0 / sc))
     return out
 
