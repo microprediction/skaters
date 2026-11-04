@@ -1251,7 +1251,7 @@ def garch_t_dists(ch, h=1):
 # same three seasonal families added at extra periods (seasonal difference,
 # hedged seasonal anchor, and seasonal difference + EMA), everything else
 # identical. laplace's defaults are untouched.
-def laplace_extra_periods(k=1, periods=(52,), tails="gpd"):
+def laplace_extra_periods(k=1, periods=(52,), tails="gpd", fourier=(), shash_grid=()):
     from functools import partial
     from skaters import api as _api
     from skaters.conjugate import conjugate as _conj
@@ -1261,6 +1261,16 @@ def laplace_extra_periods(k=1, periods=(52,), tails="gpd"):
 
     def single(kk):
         cands, depths, _ = _api._build_candidates(kk)
+        for e_, d_ in shash_grid:          # sinh-arcsinh: tail weight and skew (#320)
+            from shash import shash as _shash
+            cands.append(_conj(_leaf(k=kk), _shash(e_, d_), k=kk)); depths.append(1)
+            cands.append(_conj(_conj(_leaf(k=kk), ema_transform(0.1), k=kk), _shash(e_, d_), k=kk)); depths.append(2)
+        for P_ in fourier:                 # non-integer period: online Fourier harmonics
+            from fourier_seasonal import fourier_seasonal
+            cands.append(_conj(_leaf(k=kk), fourier_seasonal(P_), k=kk)); depths.append(1)
+            for a in (0.05, 0.1):
+                cands.append(_conj(_conj(_leaf(k=kk), ema_transform(a), k=kk), fourier_seasonal(P_), k=kk))
+                depths.append(2)
         for p in periods:
             cands.append(_conj(_leaf(k=kk), seasonal_difference(p), k=kk)); depths.append(1)
             cands.append(_conj(_leaf(k=kk), seasonal_anchor(p), k=kk)); depths.append(1)
@@ -1278,8 +1288,8 @@ def laplace_extra_periods(k=1, periods=(52,), tails="gpd"):
     return _api._parade(f, k=k)
 
 
-def laplace_extra_periods_dists(ch, h=1, periods=(52,)):
-    f = laplace_extra_periods(h, periods); st = None; queue = []; out = []
+def laplace_extra_periods_dists(ch, h=1, periods=(52,), fourier=(), shash_grid=()):
+    f = laplace_extra_periods(h, periods, fourier=fourier, shash_grid=shash_grid); st = None; queue = []; out = []
     start = len(ch) - TEST
     for i, yv in enumerate(ch):
         if len(queue) >= h and i >= start:
@@ -1306,6 +1316,9 @@ def make_registry(h=1):
         "laplace":     lambda ch: laplace_dists(ch, h),
         "laplace(s52)": lambda ch: laplace_extra_periods_dists(ch, h, (52,)),   # + annual cycle on weekly data
         "laplace(s168)": lambda ch: laplace_extra_periods_dists(ch, h, (168,)),  # + weekly cycle on hourly data
+        "laplace(shash)": lambda ch: laplace_extra_periods_dists(ch, h, (), shash_grid=__import__("shash").SHASH_GRID),
+        "laplace(f52)": lambda ch: laplace_extra_periods_dists(ch, h, (), fourier=(365.25 / 7,)),   # Fourier annual, weekly data
+        "laplace(s52f52)": lambda ch: laplace_extra_periods_dists(ch, h, (52,), fourier=(365.25 / 7,)),
         "learned":        lambda ch: learned_dists(ch, h, "mixture"),   # #297: laplace at worst
         "learned-expert": lambda ch: learned_dists(ch, h, "expert"),
         **({f"learned({LEARNED_TAG})": lambda ch: learned_dists(ch, h, "mixture"),
