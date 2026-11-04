@@ -1244,6 +1244,53 @@ def garch_t_dists(ch, h=1):
     return out
 
 
+# ---- laplace with extra seasonal periods in its pool (weekly annual cycle) ----
+# laplace's pool carries seasonal candidates at periods 7, 12 and 24 only. On
+# weekly series the foundation models' edge sits on series with a lag-52 annual
+# cycle (+0.14..+0.19 nats on the seasonal tag). This arm is laplace with the
+# same three seasonal families added at extra periods (seasonal difference,
+# hedged seasonal anchor, and seasonal difference + EMA), everything else
+# identical. laplace's defaults are untouched.
+def laplace_extra_periods(k=1, periods=(52,), tails="gpd"):
+    from functools import partial
+    from skaters import api as _api
+    from skaters.conjugate import conjugate as _conj
+    from skaters.leaf import leaf as _leaf
+    from skaters.transform import ema_transform, seasonal_anchor, seasonal_difference
+    from skaters.terminal import terminal_leaf_ensemble
+
+    def single(kk):
+        cands, depths, _ = _api._build_candidates(kk)
+        for p in periods:
+            cands.append(_conj(_leaf(k=kk), seasonal_difference(p), k=kk)); depths.append(1)
+            cands.append(_conj(_leaf(k=kk), seasonal_anchor(p), k=kk)); depths.append(1)
+            for a in (0.05, 0.1):
+                cands.append(_conj(_conj(_leaf(k=kk), ema_transform(a), k=kk), seasonal_difference(p), k=kk))
+                depths.append(2)
+        f = terminal_leaf_ensemble(cands, k=kk, leaf_fn=_api._objective_leaf("crps", 0.03),
+                                   learning_rate=0.8, complexity_penalty=0.005, depths=depths,
+                                   max_components=20, forget=0.99)
+        return _api._project(f, k=kk)
+
+    f = _api.multiscale(single, k=k, scales=None)
+    if tails == "gpd":
+        f = _api._gpdtails(f, k=k)
+    return _api._parade(f, k=k)
+
+
+def laplace_extra_periods_dists(ch, h=1, periods=(52,)):
+    f = laplace_extra_periods(h, periods); st = None; queue = []; out = []
+    start = len(ch) - TEST
+    for i, yv in enumerate(ch):
+        if len(queue) >= h and i >= start:
+            out.append(queue[-h][h - 1])
+        d, st = f(yv, st)
+        queue.append(d)
+        if len(queue) > h:
+            queue.pop(0)
+    return out
+
+
 def make_registry(h=1):
     return {
         # forecastability decomposition (#250): unconditional, signed CPS, normalized CPS
@@ -1257,6 +1304,8 @@ def make_registry(h=1):
         "lap_conf":    lambda ch: _lap_rank_dists(ch, h, True),
         "lap_conf(250)": lambda ch: _lap_rank_dists(ch, h, True, 250),
         "laplace":     lambda ch: laplace_dists(ch, h),
+        "laplace(s52)": lambda ch: laplace_extra_periods_dists(ch, h, (52,)),   # + annual cycle on weekly data
+        "laplace(s168)": lambda ch: laplace_extra_periods_dists(ch, h, (168,)),  # + weekly cycle on hourly data
         "learned":        lambda ch: learned_dists(ch, h, "mixture"),   # #297: laplace at worst
         "learned-expert": lambda ch: learned_dists(ch, h, "expert"),
         **({f"learned({LEARNED_TAG})": lambda ch: learned_dists(ch, h, "mixture"),
