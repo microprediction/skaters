@@ -57,6 +57,12 @@ OUT = os.environ.get("LT_OUT", f"benchmarks/learned_ckpt/{CORPUS}_k{K}.pt")
 SEED = int(os.environ.get("LT_SEED", 0))
 CKPT_EVERY = int(os.environ.get("LT_CKPT_EVERY", 25))     # series between checkpoints
 SNAP_EVERY = int(os.environ.get("LT_SNAP_EVERY", 0))      # keep a numbered snapshot every N series (0 = off)
+# running weight average (stochastic weight averaging): every LT_SWA_EVERY series
+# after LT_SWA_START, fold the current weights into a running mean and save it
+# as <out>_swa.pt. Averaging along the path removes the drift a constant
+# learning rate leaves in any single snapshot.
+SWA_EVERY = int(os.environ.get("LT_SWA_EVERY", 0))
+SWA_START = int(os.environ.get("LT_SWA_START", 0))
 RESUME = os.environ.get("LT_RESUME", "")                   # checkpoint to continue from
 SHUFFLE = int(os.environ.get("LT_SHUFFLE", 1))             # seeded order so families mix
 HIST = ra.aa.fs.HIST
@@ -85,6 +91,30 @@ def save(model, opt, series, epoch, done, history, path=OUT):
                 "k": K, "pi_lap": PI_LAP, "corpus": CORPUS, "n_series": len(series),
                 "window": WINDOW, "lr": LR, "epochs": epoch, "done": done, "history": history,
                 "series": [sid for sid, _, _ in series], "saved_at": time.strftime("%Y-%m-%d %H:%M:%S")},
+               path + ".tmp")
+    os.replace(path + ".tmp", path)
+
+
+_SWA = {"n": 0, "avg": None}
+
+
+def swa_update(model):
+    sd = model.state_dict()
+    if _SWA["avg"] is None:
+        _SWA["avg"] = {k: v.detach().clone() for k, v in sd.items()}
+        _SWA["n"] = 1
+        return
+    _SWA["n"] += 1
+    for k, v in sd.items():
+        if torch.is_tensor(v) and v.is_floating_point():
+            _SWA["avg"][k] += (v.detach() - _SWA["avg"][k]) / _SWA["n"]
+
+
+def save_swa(model, series, epoch, done, history):
+    path = OUT.replace(".pt", "_swa.pt")
+    torch.save({"state_dict": _SWA["avg"], "k": K, "pi_lap": PI_LAP, "corpus": CORPUS,
+                "n_series": len(series), "window": WINDOW, "lr": LR, "epochs": epoch, "done": done,
+                "history": history, "swa_n": _SWA["n"], "saved_at": time.strftime("%Y-%m-%d %H:%M:%S")},
                path + ".tmp")
     os.replace(path + ".tmp", path)
 
@@ -142,6 +172,9 @@ def run_epoch(model, opt, series, epoch, start_at=0, history=None):
                   f"eta {eta:.0f} min", flush=True)
         if CKPT_EVERY and (j + 1) % CKPT_EVERY == 0 and j + 1 < len(series):
             save(model, opt, series, epoch, j + 1, history or [])
+        if SWA_EVERY and (j + 1) >= SWA_START and (j + 1) % SWA_EVERY == 0:
+            swa_update(model)
+            save_swa(model, series, epoch, j + 1, history or [])
         if SNAP_EVERY and (j + 1) % SNAP_EVERY == 0:
             # a snapshot that later passes never overwrite: pick the best by validation
             save(model, opt, series, epoch, j + 1, history or [],
