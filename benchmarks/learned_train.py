@@ -76,8 +76,9 @@ def train_series():
     # LT_EXTRA: comma list of extra corpora used whole for training (never
     # validated on), e.g. weekly-aug from weekly_augment.py (leak-checked)
     for extra in [e for e in os.environ.get("LT_EXTRA", "").split(",") if e]:
+        mn = int(os.environ.get("LT_EXTRA_MINLEN", ra.MINLEN))   # training needs no scoring window
         add = [x for x in ra.iter_series(extra) if ra.regime(x[1]) == "econ"
-               and len(x[2][-HIST:]) >= ra.MINLEN]
+               and len(x[2][-HIST:]) >= mn]
         print(f"[learned_train] + {len(add)} training series from {extra}", flush=True)
         series += add
     if SHUFFLE:
