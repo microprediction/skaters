@@ -169,7 +169,7 @@ BOUNDS = {
     "alpha": (1e-4, 1.0 - 1e-4), "beta": (1e-4, 1.0 - 1e-4), "mean_alpha": (1e-4, 1.0 - 1e-4),
     "kappa": (1e-4, 1.0 - 1e-4), "shrinkage": (0.0, 1.0), "weight": (0.0, 1.0),
     "omega": (1e-12, None), "decay": (1e-4, 1.0 - 1e-4), "lam": (1e-6, 1.0),
-    "ridge": (1e-10, None), "d": (-1.0, 1.0), "p": (-2.0, 2.0), "lmbda": (-2.0, 2.0),
+    "ridge": (1e-10, None), "d": (-1.0, 1.0), "p": (1e-3, 1.0 - 1e-3), "lmbda": (-2.0, 2.0),
     "learning_rate": (1e-3, 1.0), "forget": (0.5, 1.0), "complexity_penalty": (0.0, None),
     "floor": (1e-12, None),
 }
