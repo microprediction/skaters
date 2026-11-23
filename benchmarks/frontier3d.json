@@ -1,6 +1,6 @@
 {
  "meta": {
-  "date": "2026-10-28",
+  "date": "2026-11-23",
   "strata": [
    "daily:econ",
    "weekly:econ",
@@ -60,10 +60,175 @@
      "horizon": 12,
      "series": 64,
      "date": "2026-10-28"
+    },
+    "classical2": {
+     "version": "0.16.0",
+     "commit": "6c5da15",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-09"
+    },
+    "learned": {
+     "version": "0.16.0",
+     "commit": "6c5da15",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-09"
+    },
+    "timeh2o": {
+     "version": "0.16.0",
+     "commit": "6c5da15",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-09"
+    },
+    "chronos2": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.11.15",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-11"
+    },
+    "tirex2": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-11"
+    },
+    "ttm3": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-11"
+    },
+    "moirai2": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-11"
+    },
+    "tinycast": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-11"
+    },
+    "toto2": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-11"
+    },
+    "simons": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-16"
+    },
+    "ciproto": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-16"
+    },
+    "hirondel": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-16"
+    },
+    "iamtime": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-16"
+    },
+    "timessm": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-16"
+    },
+    "csp": {
+     "version": "0.16.0",
+     "commit": "6ae5e2a",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-11-16"
     }
    }
   },
-  "footprint_date": "2026-10-28"
+  "footprint_date": "2026-11-16"
  },
  "points": [
   {
@@ -136,7 +301,7 @@
    "group": "fm",
    "method": "TimesFM3(wide)",
    "ms": 66.942457575351,
-   "mb": 3968.696472,
+   "mb": 1322.898824,
    "footprint_how": "weight files as cached from the Hub",
    "med_dll": 0.0011801171875003846,
    "q25": -0.2411685156250003,
