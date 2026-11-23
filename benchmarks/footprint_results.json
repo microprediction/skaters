@@ -6,7 +6,7 @@
  "js_lines": 3449,
  "rust_bytes": 170115,
  "rust_lines": 5355,
- "fast_so_bytes": null,
+ "fast_so_bytes": 1526480,
  "dependencies": "[]",
  "pypi_version": "0.16.0",
  "wheel_bytes": 108353,

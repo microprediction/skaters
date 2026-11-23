@@ -167,6 +167,18 @@ def _pypi_json():
         return json.loads(cp.stdout)
 
 
+def fast_so_bytes():
+    """Size of the compiled skaters_fast extension in a study venv, or None. A
+    worktree has no venvs of its own, so the checkout holding the per-step
+    store (reached through the benchmarks/preds symlink) is searched as well."""
+    roots = [ROOT, os.path.dirname(os.path.dirname(os.path.realpath(os.path.join(HERE, "preds"))))]
+    for root in dict.fromkeys(roots):
+        so = sorted(glob.glob(os.path.join(root, ".venv*", "lib", "python*", "site-packages", "skaters_fast", "*.so")))
+        if so:
+            return os.path.getsize(so[0])
+    return None
+
+
 def measure():
     out = {}
     py = [p for p in glob.glob(os.path.join(ROOT, "src", "skaters", "**", "*.py"), recursive=True)
@@ -177,8 +189,7 @@ def measure():
     out["js_bytes"], out["js_lines"] = _bytes_lines(js)
     rs = glob.glob(os.path.join(ROOT, "rust", "src", "**", "*.rs"), recursive=True)
     out["rust_bytes"], out["rust_lines"] = _bytes_lines(rs)
-    so = glob.glob(os.path.join(ROOT, ".venv*", "lib", "python*", "site-packages", "skaters_fast", "*.so"))
-    out["fast_so_bytes"] = os.path.getsize(so[0]) if so else None
+    out["fast_so_bytes"] = fast_so_bytes()
 
     # declared dependencies: pyproject's [project] dependencies list
     deps = None
@@ -319,6 +330,8 @@ def main():
         r = json.load(open(path))
         r["models"] = measure_models()
         r["models_date"] = time.strftime("%Y-%m-%d")
+        if r.get("fast_so_bytes") is None:           # a record written where no venv held the extension
+            r["fast_so_bytes"] = fast_so_bytes()
         with open(path, "w") as fh:
             json.dump(r, fh, indent=1)
         for m in sorted(r["models"], key=lambda m: m["bytes"]):
