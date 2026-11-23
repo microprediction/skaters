@@ -22,6 +22,7 @@ per-step store under preds/ is gitignored and regenerable.
 Stop cleanly by creating benchmarks/preds/STOP. Env knobs below.
 """
 from __future__ import annotations
+import glob
 import os
 import subprocess
 import sys
@@ -101,6 +102,9 @@ MODELS = {
     "CSP":         (".venv-csp",       "C", {}),
     "Tafsut-base":       (".venv-tafsut", "C", {}),
     "Tafsut-base(wide)": (".venv-tafsut", "C", {}),
+    # gated (see enabled_models): joins once the weights are in the Hub cache
+    "ChakraTS-OS-10M":       (".venv-chakra", "C", {"YHATMODELS_NO_BROWSER": "1"}),
+    "ChakraTS-OS-10M(wide)": (".venv-chakra", "C", {"YHATMODELS_NO_BROWSER": "1"}),
     "PatchTST-FM-r2(q99)":  (".venv-patchtstfm", "C", {}),
     "PatchTST-FM-r2":       (".venv-patchtstfm", "C", {}),
     "PatchTST-FM-r2(wide)": (".venv-patchtstfm", "C", {}),
@@ -208,6 +212,9 @@ def enabled_models():
             continue
         if name == "TabPFN" and not os.environ.get("TABPFN_TOKEN"):
             continue            # gated: skip until the token is provided
+        if name.startswith("ChakraTS") and not glob.glob(os.path.expanduser(
+                "~/.cache/huggingface/hub/models--yhatlabs--ChakraTS-OS-10M/snapshots/*/model.safetensors")):
+            continue            # gated: early access plus a licence acceptance, both the user's
         out[name] = (venv, tier, extra)
     return out
 
