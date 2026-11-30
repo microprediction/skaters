@@ -3381,6 +3381,7 @@ def make_registry(h=1):
         "TinyCast":    lambda ch: tinycast_dists(ch, h),   # #329
         "TinyCast(flip)": lambda ch: tinycast_dists(ch, h, force_flip_invariance=True),   # as published on GIFT-Eval
         # Toto 2.0 (#329): five sizes, to test the scaling claim at h=1
+        **__import__("student_checkpoint_arms").registry(h),
         **{f"Toto2-{s}": (lambda s: lambda ch: toto2_dists(ch, h, s))(s) for s in TOTO2_REVISIONS},
         # the generous nozzle for the nine-decile #329 models, as TimeH2O(wide) and
         # TimesFM3(wide): log score on nine deciles depends on the reconstruction
