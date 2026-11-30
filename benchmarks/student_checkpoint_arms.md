@@ -7,6 +7,8 @@ The benchmark passes changes without timestamps. The explicitly named `Lag-Llama
 The following installs the CPU inference dependencies used for the smoke run on Linux with Python 3.12. The two upstream packages pin incompatible training stacks, so install just their inference dependencies in this environment.
 
 ```sh
+python3.12 -m venv .venv-student-heads
+. .venv-student-heads/bin/activate
 python -m pip install 'torch==2.7.0' --index-url https://download.pytorch.org/whl/cpu
 python -m pip install 'numpy==1.26.4' 'pandas==2.1.4' scipy 'gluonts==0.14.4' 'lightning==2.4.0' 'huggingface-hub==0.34.6' safetensors 'rotary-embedding-torch==0.8.6' 'beartype==0.18.5' jaxtyping
 python -m pip install --no-deps 'lag-llama @ git+https://github.com/time-series-foundation-models/lag-llama.git@df7531a83a19b3c6a0222d703ca9bf59ef7a6ab9' 'toto-ts @ git+https://github.com/DataDog/toto.git@1d3e1c97ccf615016d38fe910602c905ae31fbb7'
