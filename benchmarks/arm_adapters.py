@@ -2958,7 +2958,7 @@ def garch_t_dists(ch, h=1):
 # same three seasonal families added at extra periods (seasonal difference,
 # hedged seasonal anchor, and seasonal difference + EMA), everything else
 # identical. laplace's defaults are untouched.
-def laplace_extra_periods(k=1, periods=(52,), tails="gpd", fourier=(), shash_grid=(), octave=False, extra=None):
+def laplace_extra_periods(k=1, periods=(52,), tails="gpd", fourier=(), shash_grid=(), octave=False, extra=None, leaf=None):
     from functools import partial
     from skaters import api as _api
     from skaters.conjugate import conjugate as _conj
@@ -2992,7 +2992,7 @@ def laplace_extra_periods(k=1, periods=(52,), tails="gpd", fourier=(), shash_gri
                 depths.append(2)
         for chain, depth in (extra(kk) if extra else ()):   # untested transforms: POOL_EXTRAS
             cands.append(chain); depths.append(depth)
-        f = terminal_leaf_ensemble(cands, k=kk, leaf_fn=_api._objective_leaf("crps", 0.03),
+        f = terminal_leaf_ensemble(cands, k=kk, leaf_fn=leaf or _api._objective_leaf("crps", 0.03),
                                    learning_rate=0.8, complexity_penalty=0.005, depths=depths,
                                    max_components=20, forget=0.99)
         return _api._project(f, k=kk)
@@ -3003,8 +3003,8 @@ def laplace_extra_periods(k=1, periods=(52,), tails="gpd", fourier=(), shash_gri
     return _api._parade(f, k=k)
 
 
-def laplace_extra_periods_dists(ch, h=1, periods=(52,), fourier=(), shash_grid=(), octave=False, extra=None):
-    f = laplace_extra_periods(h, periods, fourier=fourier, shash_grid=shash_grid, octave=octave, extra=extra); st = None; queue = []; out = []
+def laplace_extra_periods_dists(ch, h=1, periods=(52,), fourier=(), shash_grid=(), octave=False, extra=None, leaf=None):
+    f = laplace_extra_periods(h, periods, fourier=fourier, shash_grid=shash_grid, octave=octave, extra=extra, leaf=leaf); st = None; queue = []; out = []
     start = len(ch) - TEST
     for i, yv in enumerate(ch):
         if len(queue) >= h and i >= start:
@@ -3417,56 +3417,76 @@ def phase_fourier_leaf(k=1, periods=(24,), J=3, lr=0.02, forget=0.99, eta=1.0, p
 # so a miss costs at most log(1/eps). Issued only when its discounted mean
 # log-score gain over the plain leaf exceeds tgate standard errors (the gate
 # that made pfz24t2m800 inert on FRED); otherwise the plain leaf, unchanged.
-def phase_pool_leaf(k=1, period=24, m=8, lam=0.8, alpha=0.05, eps=0.2, bw_floor=0.05,
-                    tgate=2.0, dm_forget=0.99875):
+def gated_pool_leaf(k=1, period=24, m=8, lam=0.8, alpha=0.05, eps=0.2, bw_floor=0.05,
+                    tgate=2.0, dm_forget=0.99875, control=False):
+    """control=True adds a second key to the gate. A CONTROL pool is built the
+    same way from residuals half a period out of phase. The same-phase pool is
+    issued only if it beats the plain leaf AND the control pool, each by tgate
+    standard errors. A sticky series (a policy rate: changes almost always 0)
+    looks the same at every lag, so its control pool matches the same-phase
+    pool and the gate stays shut; the gain has to be specific to the phase."""
     from skaters.leaf import crps_leaf
     base = crps_leaf(k=k, scale_alpha=0.03)
+    off = period // 2
+    span = period * m + off + 1
+
+    def _track(st, key, dlt):
+        st[key][0] = dm_forget * st[key][0] + (1 - dm_forget) * dlt
+        st[key][1] = dm_forget * st[key][1] + (1 - dm_forget) * dlt * dlt
+        st[key][2] = dm_forget * st[key][2] + 1.0
+
+    def _t(st, key):
+        mu, sq, n = st[key]
+        if n < 30:
+            return -1e18
+        return mu / math.sqrt(max(sq - mu * mu, 1e-12) / n)
+
+    def _nn(buf, r, shift):
+        past = [buf[-(period * j + shift)] for j in range(1, m + 1) if len(buf) >= period * j + shift]
+        return min(abs(r - v) for v in past) if past else None
+
+    def _pool(buf, shift, h, sig, base_pred):
+        comps = []
+        for j in range(1, m + 1):
+            idx = len(buf) - period * j - shift          # shift=0: same phase as the next tick
+            if idx < 0:
+                break
+            comps.append((lam ** (j - 1), buf[idx]))
+        if len(comps) < 3 or h is None or not sig > 0.0:
+            return base_pred
+        bw = max(h, bw_floor * sig, 1e-12)
+        tot = sum(w for w, _ in comps)
+        out = Dist.combine([Dist([(w / tot, mu, bw) for w, mu in comps]), base_pred], [1.0 - eps, eps])
+        return out.prune(20) if len(out) > 20 else out
+
     def _leaf(r, state):
         if state is None:
-            state = {"base": None, "buf": [], "h": None, "pending": None,
-                     "dm": 0.0, "dv": 0.0, "dn": 0.0}
+            state = {"base": None, "buf": [], "h": None, "hc": None, "pending": None,
+                     "g": [0.0, 0.0, 0.0], "gc": [0.0, 0.0, 0.0]}
         buf = state["buf"]
         if state["pending"] is not None and math.isfinite(r):
             lp = []
             for d in state["pending"]:
                 x = d.logpdf(r)
                 lp.append(20.0 if x > 20.0 else (-20.0 if not (x >= -20.0) else x))
-            dlt = lp[1] - lp[0]
-            state["dm"] = dm_forget * state["dm"] + (1 - dm_forget) * dlt
-            state["dv"] = dm_forget * state["dv"] + (1 - dm_forget) * dlt * dlt
-            state["dn"] = dm_forget * state["dn"] + 1.0
+            _track(state, "g", lp[1] - lp[0])            # same-phase pool over the plain leaf
+            _track(state, "gc", lp[1] - lp[2])           # same-phase pool over the control pool
         if math.isfinite(r):
-            past = [buf[-period * j] for j in range(1, m + 1) if len(buf) >= period * j]
-            if past:
-                nn = min(abs(r - v) for v in past)
-                state["h"] = nn if state["h"] is None else state["h"] + alpha * (nn - state["h"])
+            for key, shift in (("h", 0), ("hc", off)):
+                nn = _nn(buf, r, shift)
+                if nn is not None:
+                    state[key] = nn if state[key] is None else state[key] + alpha * (nn - state[key])
         buf.append(r if math.isfinite(r) else 0.0)
-        if len(buf) > period * m + 1:
+        if len(buf) > span:
             del buf[0]
         bd, state["base"] = base(r, state["base"])
         base_pred = bd[0]
         sig = math.sqrt(max(state["base"].get("v", 0.0), 0.0))
-        comps = []
-        for j in range(1, m + 1):
-            idx = len(buf) - period * j              # same phase as the next tick
-            if idx < 0:
-                break
-            comps.append((lam ** (j - 1), buf[idx]))
-        if len(comps) >= 3 and state["h"] is not None and sig > 0.0:
-            bw = max(state["h"], bw_floor * sig, 1e-12)
-            tot = sum(w for w, _ in comps)
-            pool = Dist([(w / tot, mu, bw) for w, mu in comps])
-            alt = Dist.combine([pool, base_pred], [1.0 - eps, eps])
-            if len(alt) > 20:
-                alt = alt.prune(20)
-        else:
-            alt = base_pred
-        state["pending"] = [base_pred, alt]
-        n = state["dn"]
-        if n >= 30:
-            var = max(state["dv"] - state["dm"] ** 2, 1e-12)
-            if state["dm"] / math.sqrt(var / n) > tgate:
-                return [alt], state
+        alt = _pool(buf, 0, state["h"], sig, base_pred)
+        ctrl = _pool(buf, off, state["hc"], sig, base_pred) if control else base_pred
+        state["pending"] = [base_pred, alt, ctrl]
+        if _t(state, "g") > tgate and (not control or _t(state, "gc") > tgate):
+            return [alt], state
         return [base_pred], state
     return _leaf
 
@@ -3543,10 +3563,14 @@ def make_registry(h=1):
         # analogue ("orbit") mean candidates in the pool: nearest past windows in delay
         # coordinates vote on the next value; no period supplied (2026-11-30)
         "laplace(+orbit)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras),
+        "laplace(+orbit+ppl24)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875)),
         # same-phase residual pool as the terminal leaf, SE-gated (2026-11-30)
-        "laplace(ppl24t2m800)":  lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: phase_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875)),
-        "laplace(ppl24t15m400)": lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: phase_pool_leaf(k=k, period=24, tgate=1.5, dm_forget=0.9975)),
-        "laplace(ppl24t0)":      lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: phase_pool_leaf(k=k, period=24, tgate=-1e9)),  # ungated: the ceiling
+        "laplace(ppl24t2m800)":  lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875)),
+        "laplace(ppl24t15m400)": lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=1.5, dm_forget=0.9975)),
+        "laplace(ppl24t0)":      lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=-1e9)),  # ungated: the ceiling
+        # + off-phase control key: the gain must be specific to the phase
+        "laplace(ppl24c)":        lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875, control=True)),
+        "laplace(+orbit+ppl24c)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875, control=True)),
         "HAR-qlike":       lambda ch: har_dists(ch, h, "qlike"),                 # #414: HAR scale, QLIKE fit
         "HAR-mse":         lambda ch: har_dists(ch, h, "mse"),                   # #414: HAR scale, squared-error fit
         "laplace(har)":    lambda ch: har_dists(ch, h, "qlike", inner="laplace"),  # laplace on the HAR-standardised series
