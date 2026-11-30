@@ -127,3 +127,101 @@ def setar1(lam: float = 0.99, ridge: float = 1.0, cap: float = 0.95):
         return [_one_step(dists).shift(_phi(state, 1 if xp >= 0.0 else 0) * xp)]
 
     return forward, inverse_k
+
+
+# ---------------------------------------------------------------------------
+# HAR scale transform (Corsi 2009), fitted online by QLIKE or squared error
+# (issue #414; Puke and Schweikert, "Coherent Forecasting of Realized
+# Volatility", SSRN 5233349). A SCALE transform: it changes the spread, not
+# the conditional mean, so it is used OUTSIDE laplace (conjugate(laplace, har))
+# rather than as a pool candidate, whose spread only sets its weight.
+# ---------------------------------------------------------------------------
+
+def har(windows=(1, 5, 22), loss: str = "qlike", lr: float = 0.01,
+        mean_alpha: float = 0.05, slow_alpha: float = 0.01, fmin: float = 0.05):
+    """Heterogeneous autoregressive variance standardisation.
+
+    Forward:   y'_t = (y_t - mu_t) / sigma_t,  sigma_t^2 = vbar_t * f_t,
+               f_t  = c_0 + sum_j c_j * mean(d^2 over the last windows[j]) / vbar_t
+    Inverse:   D -> mu + sigma_{t+1} * D   (h=1)
+
+    d_t = y_t - mu_t is the deviation from an EWMA mean (as in ``garch``), vbar
+    a slow, bias-corrected EWMA of d^2. Regressors and target are divided by
+    vbar, so the coefficients c are unit-free and the transform is invariant to
+    rescaling the data (QLIKE's degree-0 homogeneity, Patton 2011).
+
+    c is learned online by RMSprop on the normalised target r_t = d_t^2 / vbar:
+      loss="qlike":  log f + r / f      (QLIKE up to terms free of f; finite at r = 0)
+      loss="mse":    (r - f)^2
+    The two arms differ ONLY in this loss, the coherence comparison of the
+    paper. c stays non-negative (c_0 >= 1e-3) and f >= fmin.
+
+    Everything sigma_t uses is from before y_t: past-only. The first
+    observation seeds the mean; until vbar has one update sigma is |d|.
+    """
+    assert loss in ("qlike", "mse")
+    assert all(w >= 1 for w in windows)
+    W = max(windows)
+    nc = 1 + len(windows)
+    c_init = [0.1] + [0.9 / len(windows)] * len(windows)
+
+    def _vb(state):
+        u = state["n"] - 1
+        if u <= 0:
+            return 0.0
+        return state["vbar"] / (1.0 - (1.0 - slow_alpha) ** u)
+
+    def _x(state, vb):
+        buf = state["buf"]
+        x = [1.0]
+        for w in windows:
+            seg = buf[-w:]
+            x.append((sum(seg) / len(seg)) / vb if seg else 1.0)
+        return x
+
+    def _f(c, x):
+        return max(sum(ci * xi for ci, xi in zip(c, x)), fmin)
+
+    def _sigma(state):
+        vb = _vb(state)
+        if vb <= 0.0:
+            return None
+        return math.sqrt(vb * _f(state["c"], _x(state, vb)))
+
+    def forward(y: float, state: dict | None) -> tuple[float, dict]:
+        if state is None:
+            return 0.0, {"mu": y, "vbar": 0.0, "buf": [], "c": list(c_init),
+                         "g2": [0.0] * nc, "n": 1}
+        dev = y - state["mu"]
+        sig = _sigma(state)
+        vb = _vb(state)
+        if sig is not None and vb > 0.0:
+            # learn c from this step's outcome, using the regressors sigma used
+            x = _x(state, vb)
+            f = _f(state["c"], x)
+            r = dev * dev / vb
+            dl = (f - r) / (f * f) if loss == "qlike" else 2.0 * (f - r)
+            c, g2 = state["c"], state["g2"]
+            for i in range(nc):
+                g = dl * x[i]
+                g2[i] = 0.9 * g2[i] + 0.1 * g * g
+                c[i] -= lr * g / math.sqrt(g2[i] + 1e-12)
+                c[i] = min(max(c[i], 1e-3 if i == 0 else 0.0), 10.0)
+        else:
+            sig = abs(dev) if dev != 0.0 else 1.0
+        state["mu"] += mean_alpha * dev
+        state["vbar"] = (1.0 - slow_alpha) * state["vbar"] + slow_alpha * dev * dev
+        state["buf"].append(dev * dev)
+        if len(state["buf"]) > W:
+            del state["buf"][0]
+        state["n"] += 1
+        return dev / sig, state
+
+    def inverse_k(dists: list[Dist], state: dict) -> list[Dist]:
+        d = _one_step(dists)
+        sig = _sigma(state)
+        if sig is None:
+            sig = math.sqrt(state["buf"][-1]) if state["buf"] and state["buf"][-1] > 0 else 1.0
+        return [d.affine(sig, state["mu"])]
+
+    return forward, inverse_k

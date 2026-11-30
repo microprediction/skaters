@@ -131,6 +131,11 @@ MODELS = {
     "smooth-ES":          (".venv-smooth", "C", {}),
     "smooth-AutoCES":     (".venv-smooth", "C", {}),
     "smooth-AutoMSARIMA": (".venv-smooth", "C", {}),
+    # HAR scale transform, QLIKE vs squared-error fit (#414); alone and under laplace
+    "HAR-qlike":        (".venv-sota", "C", {}),
+    "HAR-mse":          (".venv-sota", "C", {}),
+    "laplace(har)":     (".venv-sota", "C", {}),
+    "laplace(har-mse)": (".venv-sota", "C", {}),
     # generous (3x bandwidth) reconstruction of the same quantile forecasts (#269)
     "Chronos(wide)":  (".venv-chronos",   "C", {}),
     "TimesFM(wide)":  (".venv-timesfm",   "C", {}),

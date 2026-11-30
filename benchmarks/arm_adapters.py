@@ -3057,6 +3057,38 @@ def laplace_seasonal_scale_dists(ch, h=1, period=24, inside=False, center=False)
     return out
 
 
+# ---- HAR scale transform, QLIKE vs squared-error fit (issue #414) ----
+# Corsi's heterogeneous autoregression on the squared deviations, learned
+# online (pool_transforms.har). The two losses differ only in the fitting
+# objective: the coherence question of Puke and Schweikert (SSRN 5233349).
+#   HAR-qlike / HAR-mse:            the transform alone, a Gaussian predictive
+#   laplace(har) / laplace(har-mse): laplace forecasting the HAR-standardised series
+# Windows follow the corpus frequency (Corsi's 1/5/22 is for daily data). h=1.
+HAR_WINDOWS = {"daily": (1, 5, 22), "weekly": (1, 4, 13), "monthly": (1, 3, 12),
+               "m4-hourly": (1, 24, 168)}
+
+
+def har_dists(ch, h=1, loss="qlike", inner="unit"):
+    if h != 1:
+        return None
+    from skaters.conjugate import conjugate
+    import pool_transforms as pt
+    win = HAR_WINDOWS.get(os.environ.get("ARM_CORPUS", ""), (1, 5, 22))
+    if inner == "unit":
+        def base(y, st):                                  # fixed N(0, 1): the transform's own predictive
+            return [Dist.gaussian(0.0, 1.0)], st
+    else:
+        base = laplace(1)
+    f = conjugate(base, pt.har(windows=win, loss=loss), k=1); st = None; prev = None; out = []
+    start = len(ch) - TEST
+    for i, yv in enumerate(ch):
+        if prev is not None and i >= start:
+            out.append(prev)
+        d, st = f(yv, st)
+        prev = d[0]
+    return out
+
+
 # ---- phase dispersion (the repeating-dispersion question, 2026-11-16) ----
 # From the preds: CSP's hourly edge is dispersion, not location (its median is
 # less accurate on 69% of series), and laplace's z^2 rises with the hour-of-day
@@ -3436,6 +3468,10 @@ def make_registry(h=1):
         "laplace":     lambda ch: laplace_dists(ch, h),
         "laplace(s52)": lambda ch: laplace_extra_periods_dists(ch, h, (52,)),   # + annual cycle on weekly data
         "laplace(s168)": lambda ch: laplace_extra_periods_dists(ch, h, (168,)),  # + weekly cycle on hourly data
+        "HAR-qlike":       lambda ch: har_dists(ch, h, "qlike"),                 # #414: HAR scale, QLIKE fit
+        "HAR-mse":         lambda ch: har_dists(ch, h, "mse"),                   # #414: HAR scale, squared-error fit
+        "laplace(har)":    lambda ch: har_dists(ch, h, "qlike", inner="laplace"),  # laplace on the HAR-standardised series
+        "laplace(har-mse)": lambda ch: har_dists(ch, h, "mse", inner="laplace"),
         "laplace(ss24)":  lambda ch: laplace_seasonal_scale_dists(ch, h, 24),               # seasonal_scale outside laplace
         "laplace(+ss24)": lambda ch: laplace_seasonal_scale_dists(ch, h, 24, inside=True),  # seasonal_scale candidates in the pool
         "laplace(ss24c)": lambda ch: laplace_seasonal_scale_dists(ch, h, 24, center=True),  # phase mean removed too
