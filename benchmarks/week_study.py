@@ -131,6 +131,12 @@ MODELS = {
     "smooth-ES":          (".venv-smooth", "C", {}),
     "smooth-AutoCES":     (".venv-smooth", "C", {}),
     "smooth-AutoMSARIMA": (".venv-smooth", "C", {}),
+    # nearest-neighbour arms (2026-11-30): analogue mean candidate in the pool, gated pool leaves
+    "laplace(+orbit)":        (".venv-sota", "C", {}),
+    "laplace(apl)":           (".venv-sota", "C", {}),
+    "laplace(+orbit+apl)":    (".venv-sota", "C", {}),
+    "laplace(ppl24c)":        (".venv-sota", "C", {}),
+    "laplace(+orbit+ppl24c)": (".venv-sota", "C", {}),
     # HAR scale transform, QLIKE vs squared-error fit (#414); alone and under laplace
     "HAR-qlike":        (".venv-sota", "C", {}),
     "HAR-mse":          (".venv-sota", "C", {}),
