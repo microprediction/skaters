@@ -127,6 +127,8 @@ MODELS = {
     "TimesFM(wide)":  (".venv-timesfm",   "C", {}),
     "TimesFM3(wide)": (".venv-timesfm3",  "C", {}),
     "TiRex(wide)":    (".venv-tirex",     "C", {}),
+    "Granite-FlowState-r1.1": (".venv-flowstate", "C", {}),
+    "Granite-FlowState-r1.1(wide)": (".venv-flowstate", "C", {}),
     "flowstate(wide)": (".venv-flowstate", "C", {}),
     # Timestral (#282): CPU checkpoints, pinned in arm_adapters.TIMESTRAL_REVISIONS
     "Timestral-5M":   (".venv-timestral", "C", {}),
@@ -137,6 +139,7 @@ MODELS = {
     "Timestral-28M(q21)":  (".venv-timestral", "C", {}),
     "Timestral-123M(q21)": (".venv-timestral", "C", {}),
     "Timestral-209M(q21)": (".venv-timestral", "C", {}),
+    "t0-beta(q21)":      (".venv-t0", "C", {}),
     "t0-gamma(q21)":     (".venv-t0", "C", {}),
     "t0-gamma":          (".venv-t0", "C", {}),
     "t0-gamma(q21+sym)": (".venv-t0", "C", {}),
