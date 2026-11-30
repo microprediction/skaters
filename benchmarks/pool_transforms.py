@@ -27,7 +27,14 @@ import math
 
 from skaters.dist import Dist
 
-from nns_ideas import phase_trend_anchor  # noqa: F401  (#113, re-exported)
+
+
+def phase_trend_anchor(*args, **kwargs):
+    """nns_ideas.phase_trend_anchor (#113), imported on first use. nns_ideas
+    needs numpy and scipy; everything else in this module is pure Python
+    (math + skaters), like the package, and must stay importable without them."""
+    from nns_ideas import phase_trend_anchor as _f
+    return _f(*args, **kwargs)
 
 
 def _one_step(dists: list[Dist]) -> Dist:

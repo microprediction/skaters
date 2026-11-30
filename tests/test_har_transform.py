@@ -146,3 +146,16 @@ def test_analog_lc_level_separates_what_changes_cannot():
         z, st = fa(y, st)
         zs.append(z)
     assert max(abs(z) for z in zs[20:]) < 1e-12
+
+
+def test_pool_transforms_imports_without_numpy_or_scipy():
+    # har/analog/analog_lc/integrate are pure Python; importing the module must
+    # not pull in numpy or scipy (it used to, through a top-level nns_ideas import).
+    import subprocess
+    code = ("import sys; sys.path.insert(0, 'benchmarks'); sys.path.insert(0, 'src'); "
+            "import pool_transforms as pt; pt.analog(); pt.analog_lc(); pt.har(); pt.integrate(); "
+            "bad = [m for m in ('numpy', 'scipy') if m in sys.modules]; "
+            "assert not bad, bad")
+    root = os.path.join(os.path.dirname(__file__), "..")
+    r = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
