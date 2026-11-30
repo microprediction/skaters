@@ -121,3 +121,28 @@ def test_analog_is_past_only():
     z1, _ = fwd(ys[-1], {"buf": list(st["buf"]), "pred": a})
     z2, _ = fwd(ys[-1] + 3.0, {"buf": list(st["buf"]), "pred": a})
     assert z2 - z1 == pytest.approx(3.0)
+
+
+def test_analog_lc_hand_computed():
+    # m=0, K=1: match on the level alone. y = 1, 1, -2, 1, 1 gives levels
+    # 1, 2, 0, 1, 2. The present level is 2; the only past moment at level 2
+    # (the second) was followed by -2, so the forecast of the next change is -2.
+    fwd, inv = pt.analog_lc(m=0, K=1, window=50)
+    st = None
+    for y in [1.0, 1.0, -2.0, 1.0, 1.0]:
+        _, st = fwd(y, st)
+    (d,) = inv([Dist.gaussian(0.0, 1.0)], st)
+    assert d.cdf(-2.0) == pytest.approx(0.5, abs=1e-12)
+
+
+def test_analog_lc_level_separates_what_changes_cannot():
+    # A bounded sawtooth: +1 steps up to a ceiling of 3, then one -3 reset.
+    # The last two changes (+1, +1) occur both mid-ramp (followed by +1) and at
+    # the ceiling (followed by -3); only the level tells them apart.
+    ys = [1.0, 1.0, 1.0, -3.0] * 12
+    fa, _ = pt.analog_lc(m=2, K=1, window=200, level_weight=4.0)
+    st, zs = None, []
+    for y in ys:
+        z, st = fa(y, st)
+        zs.append(z)
+    assert max(abs(z) for z in zs[20:]) < 1e-12

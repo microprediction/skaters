@@ -288,3 +288,70 @@ def analog(m: int = 3, K: int = 8, window: int = 600):
         return [_one_step(dists).shift(state["pred"])]
 
     return forward, inverse_k
+
+
+def analog_lc(m: int = 3, K: int = 8, window: int = 600, level_weight: float = 1.0):
+    """Analogue mean transform matching on recent changes AND the level.
+
+    analog() sees only the last m changes, so two moments with the same recent
+    moves look alike even if one sits near a ceiling. Here the distance between
+    the present and a past moment s is
+
+        sum_j ((y_{t-j} - y_{s-j}) / sd_y)^2  +  level_weight * ((L_t - L_s) / sd_L)^2
+
+    with L the running sum of y (the level up to a constant, which cancels in
+    the difference) and sd_y, sd_L the standard deviations of the changes and
+    of the level over the window. The forecast of the next CHANGE is the
+    kernel-weighted mean of the changes that followed the K nearest moments.
+    m=0 matches on the level alone. Same protocol as analog(): h=1, identity
+    until m + K + 2 observations.
+    """
+    assert m >= 0 and K >= 1 and window > m + K + 2 and level_weight >= 0.0
+
+    def _sd(xs):
+        n = len(xs)
+        mu = sum(xs) / n
+        v = sum((x - mu) * (x - mu) for x in xs) / n
+        return math.sqrt(v) if v > 0.0 else 1.0
+
+    def _pred(buf, lev):
+        n = len(buf)
+        if n < m + K + 2:
+            return 0.0
+        sy, sl = _sd(buf), _sd(lev)
+        cands = []
+        for s in range(max(m, 1), n):                # moment s-1 is the match point, buf[s] what followed
+            d = level_weight * ((lev[n - 1] - lev[s - 1]) / sl) ** 2
+            for j in range(m):
+                e = (buf[n - 1 - j] - buf[s - 1 - j]) / sy
+                d += e * e
+            cands.append((d, buf[s]))
+        cands.sort(key=lambda t: t[0])
+        top = cands[:K]
+        dk = top[-1][0]
+        if dk <= 0.0:
+            return sum(v for _, v in top) / len(top)
+        wsum = vsum = 0.0
+        for d, v in top:
+            w = math.exp(-d / (2.0 * dk))
+            wsum += w
+            vsum += w * v
+        return vsum / wsum
+
+    def forward(y: float, state: dict | None) -> tuple[float, dict]:
+        if state is None:
+            state = {"buf": [], "lev": [], "level": 0.0, "pred": 0.0}
+        yp = y - state["pred"]
+        state["level"] += y
+        state["buf"].append(y)
+        state["lev"].append(state["level"])
+        if len(state["buf"]) > window:
+            del state["buf"][0]
+            del state["lev"][0]
+        state["pred"] = _pred(state["buf"], state["lev"])
+        return yp, state
+
+    def inverse_k(dists: list[Dist], state: dict) -> list[Dist]:
+        return [_one_step(dists).shift(state["pred"])]
+
+    return forward, inverse_k

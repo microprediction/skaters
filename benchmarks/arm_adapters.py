@@ -3574,6 +3574,19 @@ def analog_pool_leaf(k=1, m=3, K=8, window=600, alpha=0.05, eps=0.2, bw_floor=0.
     return _leaf
 
 
+def _orbit_level_extras(kk, joint):
+    """Level-aware analogue candidates. joint=False: analog() on the running
+    level (integrate outermost), neighbours in LEVEL space. joint=True:
+    analog_lc, neighbours by recent changes and the level together."""
+    from skaters.conjugate import conjugate as C
+    from skaters.leaf import leaf as L
+    import pool_transforms as pt
+    if joint:
+        return [(C(L(k=kk), pt.analog_lc(m=m_, K=8, level_weight=w_), k=kk), 1)
+                for m_, w_ in ((0, 1.0), (1, 1.0), (3, 1.0), (3, 4.0))]
+    return [(C(C(L(k=kk), pt.analog(m=m_, K=8), k=kk), pt.integrate(), k=kk), 2) for m_ in (1, 3)]
+
+
 def _orbit_extras(kk):
     from skaters.conjugate import conjugate as C
     from skaters.leaf import leaf as L
@@ -3651,6 +3664,9 @@ def make_registry(h=1):
         "laplace(ppl24t2m800)":  lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875)),
         "laplace(ppl24t15m400)": lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=1.5, dm_forget=0.9975)),
         "laplace(ppl24t0)":      lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=-1e9)),  # ungated: the ceiling
+        # level-aware analogue candidates: level space alone, and changes + level jointly
+        "laplace(+orbitL)":  lambda ch: laplace_extra_periods_dists(ch, h, (), extra=lambda kk: _orbit_level_extras(kk, False)),
+        "laplace(+orbitLC)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=lambda kk: _orbit_level_extras(kk, True)),
         # analogue pool leaf: neighbours by recent residual path, no period (2026-11-30)
         "laplace(apl)":        lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: analog_pool_leaf(k=k)),
         "laplace(apl8)":       lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: analog_pool_leaf(k=k, m=8)),
