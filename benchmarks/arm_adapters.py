@@ -361,9 +361,13 @@ def timestral_quantiles_from_contexts(contexts, h=1, size="28M"):
     return quantiles
 
 
-_t0 = None
-def t0_quantiles_from_contexts(contexts, h=1, symmetric_averaging=False):
-    """t0-gamma's native 21-level quantile forecast at horizon ``h``, one row
+T0_CHECKPOINTS = {
+    "gamma": (T0_MODEL_ID, T0_MODEL_REVISION),
+    "beta": ("theforecastingcompany/t0-beta", "941e522547ec63f0f2aad57089fa0f5b8498bdf8"),
+}
+_t0 = {}
+def t0_quantiles_from_contexts(contexts, h=1, symmetric_averaging=False, version="gamma"):
+    """A t0 checkpoint's native 21-level quantile forecast at horizon ``h``, one row
     per context: shape ``(n, 21)`` at the levels in ``LEVELS21``.
 
     The direct ``T0Forecaster.predict`` path, with every preprocessing switch
@@ -371,7 +375,6 @@ def t0_quantiles_from_contexts(contexts, h=1, symmetric_averaging=False):
     signed changes), no cross-series inference, and sign-flip averaging off
     unless the caller asks for it as a named ablation.
     """
-    global _t0
     import torch
     from t0 import T0Forecaster
 
@@ -382,14 +385,15 @@ def t0_quantiles_from_contexts(contexts, h=1, symmetric_averaging=False):
         raise ValueError("contexts must be a nonempty two-dimensional array")
     if not np.all(np.isfinite(values)):
         raise ValueError("contexts contain nonfinite values")
-    if _t0 is None:
-        _t0 = T0Forecaster.from_pretrained(T0_MODEL_ID, revision=T0_MODEL_REVISION)
-        _t0 = _t0.to(DEVICE).eval()
+    if version not in _t0:
+        model_id, revision = T0_CHECKPOINTS[version]
+        _t0[version] = T0Forecaster.from_pretrained(model_id, revision=revision).to(DEVICE).eval()
+    model = _t0[version]
     batch = int(os.environ.get("T0_BATCH", "64"))
     rows = []
     with torch.no_grad():
         for i in range(0, len(values), batch):
-            fc = _t0.predict(torch.from_numpy(values[i:i + batch]).to(DEVICE), horizon=h,
+            fc = model.predict(torch.from_numpy(values[i:i + batch]).to(DEVICE), horizon=h,
                              quantile_levels=LEVELS21, trim_leading_missing=True,
                              symmetric_averaging=symmetric_averaging,
                              clip_nonnegative=False, snap_integers=False)
@@ -409,15 +413,15 @@ def t0_quantiles_from_contexts(contexts, h=1, symmetric_averaging=False):
     return quantiles
 
 
-def t0_dists(ch, h=1, levels="q21", symmetric_averaging=False):
-    """t0-gamma native quantiles reconstructed as benchmark ``Dist`` objects,
+def t0_dists(ch, h=1, levels="q21", symmetric_averaging=False, version="gamma"):
+    """t0 native quantiles reconstructed as benchmark ``Dist`` objects,
     on all 21 levels (``"q21"``) or the nine-decile subset (``"q9"``), through
     the same fixed-bandwidth reconstruction as TiRex-2 and Timestral."""
     try:
         source = ch if h == 1 else ch[:len(ch) - (h - 1)]
         contexts = fs._ctx_batch(source)
         quantiles = t0_quantiles_from_contexts(contexts, h=h,
-                                               symmetric_averaging=symmetric_averaging)
+                                               symmetric_averaging=symmetric_averaging, version=version)
         spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
         if levels == "q9":
             return [fixed_bandwidth_quantile_dist(
@@ -2118,22 +2122,30 @@ def timestral_dists(ch, h=1, size="28M", levels="q9"):
         print(f"  timestral failed: {e}", flush=True); return None
 
 
-_flowstate = None
-def flowstate_dists(ch, h=1, recon=None):
-    """flowstate (IBM research checkpoint, SSM + functional-basis decoder):
+FLOWSTATE_CHECKPOINTS = {
+    "research": ("ibm-research/flowstate", "940580f969036cfca514cdff725f7b02c03e1bcf"),
+    "granite": ("ibm-granite/granite-timeseries-flowstate-r1", "b80e0f1b1c2d90edebe3d4f243ad046a3f935daa"),
+}
+_flowstate = {}
+def flowstate_dists(ch, h=1, recon=None, version="research"):
+    """FlowState r1.1 (research or Granite checkpoint, SSM + functional-basis decoder):
     9-quantile output -> smoothed-mixture Dist."""
-    global _flowstate
     try:
         import torch
         from tsfm_public.models.flowstate import FlowStateForPrediction
-        if _flowstate is None:
-            _flowstate = FlowStateForPrediction.from_pretrained(
-                "ibm-research/flowstate", revision="r1.1").to(DEVICE).eval()
+        if version not in _flowstate:
+            model_id, revision = FLOWSTATE_CHECKPOINTS[version]
+            model = FlowStateForPrediction.from_pretrained(model_id, revision=revision).to(DEVICE).eval()
+            if not np.allclose(model.config.quantiles, LEVELS9):
+                raise ValueError("unexpected FlowState quantile levels")
+            _flowstate[version] = model
         src = ch if h == 1 else ch[:len(ch) - (h - 1)]
         ctx = fs._ctx_batch(src).to(DEVICE).unsqueeze(-1)  # [TEST, CTX, 1]
         with torch.no_grad():
-            out = _flowstate(past_values=ctx, prediction_length=h)
+            out = _flowstate[version](past_values=ctx, prediction_length=h, batch_first=True, scale_factor=1.0)
         q = out.quantile_outputs.float().cpu().numpy()     # [TEST, 9, h, 1]
+        if q.shape != (len(ctx), len(LEVELS9), h, 1) or not np.isfinite(q).all():
+            raise ValueError(f"invalid FlowState forecast, shape {q.shape}")
         q = q[:, :, h - 1, 0]                              # [TEST, 9] at horizon h
         rec = recon or fs.quantile_dist
         return [rec(LEVELS9, q[i]) for i in range(len(q))]
@@ -3451,6 +3463,7 @@ def make_registry(h=1):
         "Timestral-209M(q21)": lambda ch: timestral_dists(ch, h, "209M", "q21"),
         # t0-gamma (#287): native 21 levels (primary), nine-decile subset, and the
         # vendor's sign-flip averaging as a named ablation
+        "t0-beta(q21)":      lambda ch: t0_dists(ch, h, "q21", version="beta"),
         "t0-gamma(q21)":     lambda ch: t0_dists(ch, h, "q21"),
         "t0-gamma":          lambda ch: t0_dists(ch, h, "q9"),
         "t0-gamma(q21+sym)": lambda ch: t0_dists(ch, h, "q21", symmetric_averaging=True),
@@ -3467,6 +3480,8 @@ def make_registry(h=1):
         "Kumo-small-reg(q99)": lambda ch: kumo_dists(ch, h, "small", "reg(q99)"),
         "Kumo-large-clf8":     lambda ch: kumo_dists(ch, h, "large", "clf8"),
         "Kumo-small-clf8":     lambda ch: kumo_dists(ch, h, "small", "clf8"),
+        "Granite-FlowState-r1.1": lambda ch: flowstate_dists(ch, h, version="granite"),
+        "Granite-FlowState-r1.1(wide)": lambda ch: flowstate_dists(ch, h, recon=_wide_recon(), version="granite"),
         "flowstate":   lambda ch: flowstate_dists(ch, h),
         "TabPFN":      lambda ch: tabpfn_dists(ch, h),
         "PyMC":        lambda ch: pymc_dists(ch, h),
