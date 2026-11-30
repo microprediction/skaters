@@ -108,8 +108,19 @@ def main():
     print(f"[run_arm] {ARM}: {len(series)} series (shard {sorted(SHARDS)}/{NSHARD}), "
           f"methods={METHODS} CTX={CTX} TEST={TEST} h={ARM_H} dev={aa.DEVICE}", flush=True)
 
+    # level anchors (build_corpus_cache.py, CORPUS_LEVELS=1): the level each cached
+    # change series ends on, read only when a levels-fed arm is requested
+    anchors = {}
+    apath = os.path.join(_PREDS, f"_levels_{ARM}.jsonl")
+    if any("(levels" in m for m in METHODS) and os.path.exists(apath):
+        with open(apath) as fh:
+            for line in fh:
+                r = json.loads(line)
+                anchors[r["sid"]] = (float(r["last"]), bool(r["log"]))
+
     scored = skipped = 0
     for j, (sid, title, ch) in series:
+        aa.LEVEL_ANCHOR = anchors.get(sid)
         ch = ch[-aa.fs.HIST:]
         if len(ch) < MINLEN:
             skipped += 1

@@ -593,19 +593,38 @@ def chronos2_quantiles_from_contexts(contexts, h=1, batch_size=None):
 # ---- foundation models fed LEVELS (2026-11-30) ----
 # Every arm in the week study is fed the change series, the scoring target.
 # The foundation models are built for, and pretrained on, raw level series.
-# The "(levels)" arms give the model the same CTX window of the LEVEL (the
-# running sum of the changes: the level itself for differenced series, the
-# log-level for the log-differenced positive ones, up to a constant) and
-# subtract the last level from its quantiles. Quantiles commute with a shift,
-# so the result is a forecast of the same one-step change, reconstructed and
-# scored exactly as the change-fed arm. h=1 only.
+# The "(levels)" arms give the model the same CTX window of the TRUE LEVEL and
+# map its level quantiles back to the change: q - last for a differenced
+# series, log(q) - log(last) for a log-differenced (strictly positive) one.
+# Quantiles commute with a monotone map, so the result is a forecast of the
+# same one-step change, reconstructed and scored exactly as the change-fed
+# arm. h=1 only. The level path is exact: run_arm sets LEVEL_ANCHOR to the
+# (last level, is_log) of the series from preds/_levels_<corpus>.jsonl
+# (build_corpus_cache.py with CORPUS_LEVELS=1) and the path is rebuilt
+# backward from it. A series without an anchor is not scored.
+LEVEL_ANCHOR = None
+
+
 def _level_ctx_batch(ch):
-    """(contexts, last): the TEST windows of the running level, each CTX long and
-    ending just before its test step, and the level each window ends on."""
-    lev = np.cumsum(np.asarray(ch, dtype=float))
+    """(contexts, last, is_log): the TEST windows of the true level, each CTX long
+    and ending just before its test step, and the level each window ends on."""
+    if LEVEL_ANCHOR is None:
+        raise ValueError("no level anchor for this series")
+    last_level, is_log = LEVEL_ANCHOR
+    c = np.asarray(ch, dtype=float)
+    after = np.concatenate([np.cumsum(c[::-1])[::-1][1:], [0.0]])   # changes strictly after each index
+    lev = np.exp(math.log(last_level) - after) if is_log else last_level - after
     n = len(lev); start = n - TEST
     ctx = np.stack([lev[t - CTX:t] for t in range(start, n)])
-    return ctx, ctx[:, -1].copy()
+    return ctx, ctx[:, -1].copy(), is_log
+
+
+def _level_q_to_change(q, last, is_log):
+    """Level quantiles -> change quantiles. For a log-differenced series a
+    nonpositive level quantile has no log; it is floored at 1e-6 of the level."""
+    if not is_log:
+        return q - last[:, None]
+    return np.log(np.maximum(q, 1e-6 * last[:, None])) - np.log(last)[:, None]
 
 
 def chronos2_dists(ch, h=1, levels=False):
@@ -615,8 +634,8 @@ def chronos2_dists(ch, h=1, levels=False):
         if levels:
             if h != 1:
                 return None
-            contexts, last = _level_ctx_batch(ch)
-            quantiles = chronos2_quantiles_from_contexts(contexts, h=1) - last[:, None]
+            contexts, last, is_log = _level_ctx_batch(ch)
+            quantiles = _level_q_to_change(chronos2_quantiles_from_contexts(contexts, h=1), last, is_log)
         else:
             source = ch if h == 1 else ch[:len(ch) - (h - 1)]
             contexts = fs._ctx_batch(source)
@@ -1700,8 +1719,9 @@ def timeh2o_dists(ch, h=1, size="v1", recon=None, levels=False):
         if levels:
             if h != 1:
                 return None
-            contexts, last = _level_ctx_batch(ch)
-            quantiles = timeh2o_quantiles_from_contexts(contexts, h=1, size=size) - last[:, None]
+            contexts, last, is_log = _level_ctx_batch(ch)
+            quantiles = _level_q_to_change(
+                timeh2o_quantiles_from_contexts(contexts, h=1, size=size), last, is_log)
         else:
             source = ch if h == 1 else ch[:len(ch) - (h - 1)]
             contexts = fs._ctx_batch(source)

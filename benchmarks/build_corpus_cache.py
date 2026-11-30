@@ -45,5 +45,69 @@ def main():
         print(f"[{arm}] cached {n} series in {time.time()-t0:.0f}s -> {path}", flush=True)
 
 
+def _m4_levels():
+    import csv
+    out = {}
+    if os.path.exists(corpus._M4_CACHE):
+        with open(corpus._M4_CACHE, newline="") as f:
+            for row in csv.reader(f):
+                if row and row[0] != "V1":
+                    out[row[0].strip('"')] = [float(v) for v in row[1:] if v not in ("", "NA")]
+    return out
+
+
+def level_anchors():
+    """CORPUS_LEVELS=1: write preds/_levels_<arm>.jsonl beside the existing cache.
+
+    The cache holds only the changes, so a level rebuilt from them is missing
+    its starting value (and, for log-differenced series, the fact that it is a
+    log). This records, per cached series, the LEVEL its change series ends on
+    and whether the changes are log-differences: {"sid", "last", "log"}. With
+    that the level path is exact: last - (later changes), in logs if "log".
+
+    Offline and read-only on the cache: levels come from the local FRED files
+    (or the M4 file), the changes are recomputed and must reproduce the cached
+    ones (the local file may have grown since, so the cached series is matched
+    as a prefix). A series that cannot be matched gets no anchor and the
+    levels-fed arms do not score it.
+    """
+    import math
+    import fred
+    m4 = None
+    for arm in ARMS:
+        src = os.path.join(PREDS, f"_corpus_{arm}.jsonl")
+        if not os.path.exists(src):
+            print(f"[{arm}] no cache, skipped", flush=True)
+            continue
+        dst = os.path.join(PREDS, f"_levels_{arm}.jsonl")
+        n = ok = 0
+        with open(src) as fh, open(dst + ".tmp", "w") as out:
+            for line in fh:
+                r = json.loads(line)
+                sid, ch = r["sid"], r["ch"]
+                n += 1
+                if arm == "m4-hourly":
+                    m4 = m4 if m4 is not None else _m4_levels()
+                    vals = m4.get(sid)
+                else:
+                    vals = [v for _, v in fred._load_levels_local(sid)] if hasattr(fred, "_load_levels_local") \
+                        else ([v for _, v in fred._load_levels(sid)]
+                              if os.path.exists(os.path.join(fred._CACHE, f"{sid}.csv")) else None)
+                if not vals or len(vals) < len(ch) + 1:
+                    continue
+                vals = vals[:len(ch) + 1]                 # the cached series as a prefix of today's file
+                is_log = all(v > 0 for v in vals)
+                re = [(math.log(b) - math.log(a)) if is_log else (b - a) for a, b in zip(vals[:-1], vals[1:])]
+                if any(abs(a - b) > 1e-9 * max(1.0, abs(b)) for a, b in zip(re, ch)):
+                    continue
+                out.write(json.dumps({"sid": sid, "last": vals[-1], "log": is_log}) + "\n")
+                ok += 1
+        os.replace(dst + ".tmp", dst)
+        print(f"[{arm}] level anchors for {ok} of {n} cached series -> {dst}", flush=True)
+
+
 if __name__ == "__main__":
-    main()
+    if os.environ.get("CORPUS_LEVELS", "") == "1":
+        level_anchors()
+    else:
+        main()
