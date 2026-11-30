@@ -3377,6 +3377,7 @@ def make_registry(h=1):
         "TiRex-2":     lambda ch: tirex2_dists(ch, h),
         "Chronos-2":   lambda ch: chronos2_dists(ch, h),   # #329: 21 native levels
         "TTM-R3":      lambda ch: ttm3_dists(ch, h),       # #329: 90-30 branch, last 90 of the context
+        **__import__("sampled_checkpoints").registry(h),
         "Moirai-2.0-small": lambda ch: moirai2_dists(ch, h, "small"),   # #329: CC-BY-NC; saw fred_md
         "TinyCast":    lambda ch: tinycast_dists(ch, h),   # #329
         "TinyCast(flip)": lambda ch: tinycast_dists(ch, h, force_flip_invariance=True),   # as published on GIFT-Eval
