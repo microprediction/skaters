@@ -126,6 +126,11 @@ MODELS = {
     "AutoETS":     (".venv-sota",      "C", {}),
     "AutoTheta":   (".venv-sota",      "C", {}),
     "GARCH-t":     (".venv-sota",      "C", {}),
+    # Svetunkov's smooth package (#411): ADAM, ES, CES, MSARIMA, each with automatic selection
+    "smooth-AutoADAM":    (".venv-smooth", "C", {}),
+    "smooth-ES":          (".venv-smooth", "C", {}),
+    "smooth-AutoCES":     (".venv-smooth", "C", {}),
+    "smooth-AutoMSARIMA": (".venv-smooth", "C", {}),
     # generous (3x bandwidth) reconstruction of the same quantile forecasts (#269)
     "Chronos(wide)":  (".venv-chronos",   "C", {}),
     "TimesFM(wide)":  (".venv-timesfm",   "C", {}),

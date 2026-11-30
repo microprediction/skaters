@@ -2874,6 +2874,53 @@ def statsforecast_dists(ch, h=1, model="AutoARIMA", nsteps=None):
     return out if len(out) == ns else None
 
 
+# smooth (Svetunkov, Theodosiou, Tsaprounis; PyPI smooth 1.2.0, LGPL-2.1), issue #411.
+# Single-source-of-error state-space models with automatic selection by AICc.
+# Each fit takes 0.01-0.2 s, so selection AND estimation are redone at every test
+# step (fully refit, no frozen order). TBATS is left out: smooth 1.2.0 returned a
+# degenerate forecast (mean 0, lower bound 0) on a plain random-walk series.
+SMOOTH_MODELS = ("AutoADAM", "ES", "AutoCES", "AutoMSARIMA")
+
+
+def smooth_dists(ch, h=1, model="AutoADAM", nsteps=None):
+    """TEST per-step predictives from a ``smooth`` model refit every step on the
+    trailing ``CLASSICAL_FIT_WIN`` history, the same windows and targets as
+    ``statsforecast_dists``. smooth's analytic ("approximate") 90% interval is read
+    as a Gaussian scale, as for the statsforecast arms; with additive errors (the
+    change series are signed, so selection lands on additive models) the h=1
+    predictive is Gaussian and the band is exact."""
+    import warnings
+    import smooth
+    import bench_core as bc
+    ns = nsteps or TEST
+    y = np.asarray(ch, float)[-(CLASSICAL_FIT_WIN + ns + h):]
+    n = len(y)
+    m = _season()
+    lags = [1] if m == 1 else [1, m]
+    mk = {"AutoADAM": lambda: smooth.AutoADAM(model="ZXZ", lags=lags),
+          "ES": lambda: smooth.ES(model="ZXZ", lags=lags),
+          "AutoCES": lambda: smooth.AutoCES(lags=lags),
+          "AutoMSARIMA": lambda: smooth.AutoMSARIMA(lags=lags)}[model]
+    out = []
+    for j in range(ns):
+        train = y[:n - h - ns + 1 + j]                   # forecast origin h steps before y[n - ns + j]
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                fm = mk()
+                fitted = fm.fit(train)
+                fitted = fitted if hasattr(fitted, "predict") else fm
+                p = fitted.predict(h=h, interval="approximate", level=[0.9])
+            mu = float(p.mean.iloc[h - 1])
+            lo, hi = float(p.lower.iloc[h - 1, 0]), float(p.upper.iloc[h - 1, 0])
+        except Exception:                               # noqa: BLE001
+            return None
+        if not (math.isfinite(mu) and math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
+            return None                                  # the fit failed on this series: not scored
+        out.append(bc.gauss_dist(mu, lo, hi))
+    return out
+
+
 def garch_t_dists(ch, h=1):
     """TEST per-step GARCH(1,1)-t predictives on the changes, refit every step
     on the trailing window (one-step only)."""
@@ -3535,6 +3582,8 @@ def make_registry(h=1):
         "AutoETS":     lambda ch: statsforecast_dists(ch, h, "AutoETS"),
         "AutoTheta":   lambda ch: statsforecast_dists(ch, h, "AutoTheta"),
         "GARCH-t":     lambda ch: garch_t_dists(ch, h),
+        # smooth package (issue #411), refit every step like the statsforecast arms
+        **{f"smooth-{s}": (lambda s: lambda ch: smooth_dists(ch, h, s))(s) for s in SMOOTH_MODELS},
         "Chronos":     lambda ch: fs.chronos_dists(ch, h),
         "TimesFM":     lambda ch: fs.timesfm_dists(ch, h),
         "TimesFM3":    lambda ch: fs.timesfm3_dists(ch, h),
