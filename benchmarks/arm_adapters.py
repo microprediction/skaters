@@ -3406,6 +3406,78 @@ def phase_fourier_leaf(k=1, periods=(24,), J=3, lr=0.02, forget=0.99, eta=1.0, p
         return [out], state
     return _leaf
 
+# ---- same-phase pool as the TERMINAL LEAF (2026-11-30) ----
+# laplace(+spool24) put the same-phase pool in the trunk, where only its mean
+# survives (+0.008 on hourly). Here it is the leaf's predictive: a mixture with
+# one Gaussian on each of the last m same-phase RESIDUALS (the leaf sees the
+# trunk's residual, not y, so the pool is the residual's conditional law by
+# phase: location and shape as well as the scale that phase_fourier_leaf
+# carries), recency weights lam^j, bandwidth an EWMA of the nearest-neighbour
+# distance floored at bw_floor base sigmas, blended with eps of the plain leaf
+# so a miss costs at most log(1/eps). Issued only when its discounted mean
+# log-score gain over the plain leaf exceeds tgate standard errors (the gate
+# that made pfz24t2m800 inert on FRED); otherwise the plain leaf, unchanged.
+def phase_pool_leaf(k=1, period=24, m=8, lam=0.8, alpha=0.05, eps=0.2, bw_floor=0.05,
+                    tgate=2.0, dm_forget=0.99875):
+    from skaters.leaf import crps_leaf
+    base = crps_leaf(k=k, scale_alpha=0.03)
+    def _leaf(r, state):
+        if state is None:
+            state = {"base": None, "buf": [], "h": None, "pending": None,
+                     "dm": 0.0, "dv": 0.0, "dn": 0.0}
+        buf = state["buf"]
+        if state["pending"] is not None and math.isfinite(r):
+            lp = []
+            for d in state["pending"]:
+                x = d.logpdf(r)
+                lp.append(20.0 if x > 20.0 else (-20.0 if not (x >= -20.0) else x))
+            dlt = lp[1] - lp[0]
+            state["dm"] = dm_forget * state["dm"] + (1 - dm_forget) * dlt
+            state["dv"] = dm_forget * state["dv"] + (1 - dm_forget) * dlt * dlt
+            state["dn"] = dm_forget * state["dn"] + 1.0
+        if math.isfinite(r):
+            past = [buf[-period * j] for j in range(1, m + 1) if len(buf) >= period * j]
+            if past:
+                nn = min(abs(r - v) for v in past)
+                state["h"] = nn if state["h"] is None else state["h"] + alpha * (nn - state["h"])
+        buf.append(r if math.isfinite(r) else 0.0)
+        if len(buf) > period * m + 1:
+            del buf[0]
+        bd, state["base"] = base(r, state["base"])
+        base_pred = bd[0]
+        sig = math.sqrt(max(state["base"].get("v", 0.0), 0.0))
+        comps = []
+        for j in range(1, m + 1):
+            idx = len(buf) - period * j              # same phase as the next tick
+            if idx < 0:
+                break
+            comps.append((lam ** (j - 1), buf[idx]))
+        if len(comps) >= 3 and state["h"] is not None and sig > 0.0:
+            bw = max(state["h"], bw_floor * sig, 1e-12)
+            tot = sum(w for w, _ in comps)
+            pool = Dist([(w / tot, mu, bw) for w, mu in comps])
+            alt = Dist.combine([pool, base_pred], [1.0 - eps, eps])
+            if len(alt) > 20:
+                alt = alt.prune(20)
+        else:
+            alt = base_pred
+        state["pending"] = [base_pred, alt]
+        n = state["dn"]
+        if n >= 30:
+            var = max(state["dv"] - state["dm"] ** 2, 1e-12)
+            if state["dm"] / math.sqrt(var / n) > tgate:
+                return [alt], state
+        return [base_pred], state
+    return _leaf
+
+
+def _orbit_extras(kk):
+    from skaters.conjugate import conjugate as C
+    from skaters.leaf import leaf as L
+    import pool_transforms as pt
+    return [(C(L(k=kk), pt.analog(m=m_, K=K_), k=kk), 1) for m_, K_ in ((3, 8), (8, 8), (24, 4))]
+
+
 # ---- untested pool transforms (queue from the transform audit) ----
 # Each entry adds candidate chains to laplace's pool, everything else
 # identical, so laplace(+x) against laplace isolates the transform. Ranked by
@@ -3468,6 +3540,13 @@ def make_registry(h=1):
         "laplace":     lambda ch: laplace_dists(ch, h),
         "laplace(s52)": lambda ch: laplace_extra_periods_dists(ch, h, (52,)),   # + annual cycle on weekly data
         "laplace(s168)": lambda ch: laplace_extra_periods_dists(ch, h, (168,)),  # + weekly cycle on hourly data
+        # analogue ("orbit") mean candidates in the pool: nearest past windows in delay
+        # coordinates vote on the next value; no period supplied (2026-11-30)
+        "laplace(+orbit)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras),
+        # same-phase residual pool as the terminal leaf, SE-gated (2026-11-30)
+        "laplace(ppl24t2m800)":  lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: phase_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875)),
+        "laplace(ppl24t15m400)": lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: phase_pool_leaf(k=k, period=24, tgate=1.5, dm_forget=0.9975)),
+        "laplace(ppl24t0)":      lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: phase_pool_leaf(k=k, period=24, tgate=-1e9)),  # ungated: the ceiling
         "HAR-qlike":       lambda ch: har_dists(ch, h, "qlike"),                 # #414: HAR scale, QLIKE fit
         "HAR-mse":         lambda ch: har_dists(ch, h, "mse"),                   # #414: HAR scale, squared-error fit
         "laplace(har)":    lambda ch: har_dists(ch, h, "qlike", inner="laplace"),  # laplace on the HAR-standardised series

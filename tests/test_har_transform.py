@@ -80,3 +80,44 @@ def test_zero_changes_stay_finite():
     assert all(math.isfinite(z) for z in zs)
     (d,) = inv([Dist.gaussian(0.0, 1.0)], st)
     assert math.isfinite(d.logpdf(0.0))
+
+
+# ---- analog() (orbit) mean transform --------------------------------------
+
+def test_analog_hand_computed():
+    # m=1, K=2 on y = 0, 1, 0, 1, 0. After the fifth value the current window
+    # is [0]; past windows [0],[1],[0],[1] have successors 1, 0, 1, 0 and
+    # squared distances 0, 1, 0, 1. The two nearest (d=0) both say 1; d_K = 0
+    # so the forecast is their plain mean: 1.
+    fwd, inv = pt.analog(m=1, K=2, window=50)
+    st = None
+    for y in [0.0, 1.0, 0.0, 1.0, 0.0]:
+        z, st = fwd(y, st)
+    (d,) = inv([Dist.gaussian(0.0, 1.0)], st)
+    assert d.cdf(1.0) == pytest.approx(0.5, abs=1e-12)
+
+
+def test_analog_recovers_exact_orbit():
+    # On an exactly periodic series the nearest past windows are exact
+    # revisits, so the residual is zero once two full cycles have been seen.
+    cyc = [0.0, 2.0, 5.0, 1.0, -3.0, -1.0, 4.0]
+    fwd, _ = pt.analog(m=3, K=2, window=200)
+    st, zs = None, []
+    for t in range(70):
+        z, st = fwd(cyc[t % 7], st)
+        zs.append(z)
+    assert max(abs(z) for z in zs[35:]) < 1e-12
+
+
+def test_analog_is_past_only():
+    # the residual at t must not depend on y_t's own value beyond y_t - a_t
+    rng = np.random.default_rng(7)
+    ys = list(rng.standard_normal(80))
+    fwd, _ = pt.analog()
+    st = None
+    for y in ys[:-1]:
+        _, st = fwd(y, st)
+    a = st["pred"]
+    z1, _ = fwd(ys[-1], {"buf": list(st["buf"]), "pred": a})
+    z2, _ = fwd(ys[-1] + 3.0, {"buf": list(st["buf"]), "pred": a})
+    assert z2 - z1 == pytest.approx(3.0)

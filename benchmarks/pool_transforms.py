@@ -225,3 +225,66 @@ def har(windows=(1, 5, 22), loss: str = "qlike", lr: float = 0.01,
         return [d.affine(sig, state["mu"])]
 
     return forward, inverse_k
+
+
+# ---------------------------------------------------------------------------
+# Analogue ("orbit") mean transform (2026-11-30). A series that orbits revisits
+# its own past in delay coordinates. The forecast of the next value is the
+# kernel-weighted mean of what followed the K past moments whose last m values
+# were closest to the current last m. "Same phase last cycle" is the special
+# case of a clean periodic orbit; no period is supplied. A MEAN transform, so
+# it enters laplace's pool, where the trunk weights it by likelihood: on a
+# series that does not orbit the neighbours' successors average to noise and
+# the candidate earns no weight.
+# ---------------------------------------------------------------------------
+
+def analog(m: int = 3, K: int = 8, window: int = 600):
+    """Forward:  y'_t = y_t - a_t,  a_t = analogue forecast from y_{<t}
+    Inverse:  D -> D + a_{t+1}   (h=1)
+
+    Distances are squared Euclidean on the last m values; the K nearest past
+    windows vote with weights exp(-d / (2 * d_K)), d_K the K-th distance, so
+    the bandwidth adapts to how closely the orbit has been revisited. Needs
+    at least m + K + 1 observations; until then a = 0 (identity).
+    """
+    assert m >= 1 and K >= 1 and window > m + K
+
+    def _pred(buf):
+        n = len(buf)
+        if n < m + K + 1:
+            return 0.0
+        cur = buf[n - m:]
+        cands = []
+        for s in range(m, n):                        # buf[s-m:s] is a past window, buf[s] its successor
+            d = 0.0
+            for j in range(m):
+                e = buf[s - m + j] - cur[j]
+                d += e * e
+            cands.append((d, buf[s]))
+        cands.sort(key=lambda t: t[0])
+        top = cands[:K]
+        dk = top[-1][0]
+        if dk <= 0.0:
+            return sum(v for _, v in top) / len(top)
+        wsum = vsum = 0.0
+        for d, v in top:
+            w = math.exp(-d / (2.0 * dk))
+            wsum += w
+            vsum += w * v
+        return vsum / wsum
+
+    def forward(y: float, state: dict | None) -> tuple[float, dict]:
+        if state is None:
+            state = {"buf": [], "pred": 0.0}
+        yp = y - state["pred"]
+        buf = state["buf"]
+        buf.append(y)
+        if len(buf) > window:
+            del buf[0]
+        state["pred"] = _pred(buf)
+        return yp, state
+
+    def inverse_k(dists: list[Dist], state: dict) -> list[Dist]:
+        return [_one_step(dists).shift(state["pred"])]
+
+    return forward, inverse_k
