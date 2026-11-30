@@ -3491,6 +3491,89 @@ def gated_pool_leaf(k=1, period=24, m=8, lam=0.8, alpha=0.05, eps=0.2, bw_floor=
     return _leaf
 
 
+# ---- analogue pool as the terminal leaf: neighbours by recent residual PATH ----
+# gated_pool_leaf picks neighbours by clock phase. The 2026-11-17 occupancy
+# work found that nearest-neighbour predictability of laplace's own residuals
+# tracks where foundation models beat it (rho +0.43 with Chronos-2's gain on
+# hourly), with no period involved. This leaf is that finding as a component:
+# the pool sits on the residuals that FOLLOWED the K past windows whose last m
+# residuals were closest to the current last m. Same bandwidth rule, blend and
+# standard-error gate as gated_pool_leaf. Control key: a pool on the K most
+# RECENT residuals, so the gain must come from the similarity matching (a
+# sticky series' nearest windows and recent windows are the same zeros).
+def analog_pool_leaf(k=1, m=3, K=8, window=600, alpha=0.05, eps=0.2, bw_floor=0.05,
+                     tgate=2.0, dm_forget=0.99875, control=True):
+    from skaters.leaf import crps_leaf
+    base = crps_leaf(k=k, scale_alpha=0.03)
+
+    def _track(st, key, dlt):
+        st[key][0] = dm_forget * st[key][0] + (1 - dm_forget) * dlt
+        st[key][1] = dm_forget * st[key][1] + (1 - dm_forget) * dlt * dlt
+        st[key][2] = dm_forget * st[key][2] + 1.0
+
+    def _t(st, key):
+        mu, sq, n = st[key]
+        if n < 30:
+            return -1e18
+        return mu / math.sqrt(max(sq - mu * mu, 1e-12) / n)
+
+    def _neighbours(buf):
+        n = len(buf)
+        if n < m + K + 1:
+            return None
+        cur = buf[n - m:]
+        cands = []
+        for s in range(m, n):                        # buf[s-m:s] a past window, buf[s] what followed
+            d = 0.0
+            for j in range(m):
+                e = buf[s - m + j] - cur[j]
+                d += e * e
+            cands.append((d, buf[s]))
+        cands.sort(key=lambda t: t[0])
+        return [v for _, v in cands[:K]]
+
+    def _mix(centres, h, sig, base_pred):
+        if not centres or h is None or not sig > 0.0:
+            return base_pred
+        bw = max(h, bw_floor * sig, 1e-12)
+        w = 1.0 / len(centres)
+        out = Dist.combine([Dist([(w, mu, bw) for mu in centres]), base_pred], [1.0 - eps, eps])
+        return out.prune(20) if len(out) > 20 else out
+
+    def _leaf(r, state):
+        if state is None:
+            state = {"base": None, "buf": [], "h": None, "hc": None, "pending": None,
+                     "cen": None, "cenc": None, "g": [0.0, 0.0, 0.0], "gc": [0.0, 0.0, 0.0]}
+        buf = state["buf"]
+        if state["pending"] is not None and math.isfinite(r):
+            lp = []
+            for d in state["pending"]:
+                x = d.logpdf(r)
+                lp.append(20.0 if x > 20.0 else (-20.0 if not (x >= -20.0) else x))
+            _track(state, "g", lp[1] - lp[0])            # analogue pool over the plain leaf
+            _track(state, "gc", lp[1] - lp[2])           # analogue pool over the recent-residual pool
+        if math.isfinite(r):
+            for key, cen in (("h", state["cen"]), ("hc", state["cenc"])):
+                if cen:
+                    nn = min(abs(r - v) for v in cen)
+                    state[key] = nn if state[key] is None else state[key] + alpha * (nn - state[key])
+        buf.append(r if math.isfinite(r) else 0.0)
+        if len(buf) > window:
+            del buf[0]
+        bd, state["base"] = base(r, state["base"])
+        base_pred = bd[0]
+        sig = math.sqrt(max(state["base"].get("v", 0.0), 0.0))
+        state["cen"] = _neighbours(buf)
+        state["cenc"] = buf[-K:] if len(buf) >= m + K + 1 else None
+        alt = _mix(state["cen"], state["h"], sig, base_pred)
+        ctrl = _mix(state["cenc"], state["hc"], sig, base_pred) if control else base_pred
+        state["pending"] = [base_pred, alt, ctrl]
+        if _t(state, "g") > tgate and (not control or _t(state, "gc") > tgate):
+            return [alt], state
+        return [base_pred], state
+    return _leaf
+
+
 def _orbit_extras(kk):
     from skaters.conjugate import conjugate as C
     from skaters.leaf import leaf as L
@@ -3568,6 +3651,10 @@ def make_registry(h=1):
         "laplace(ppl24t2m800)":  lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875)),
         "laplace(ppl24t15m400)": lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=1.5, dm_forget=0.9975)),
         "laplace(ppl24t0)":      lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=-1e9)),  # ungated: the ceiling
+        # analogue pool leaf: neighbours by recent residual path, no period (2026-11-30)
+        "laplace(apl)":        lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: analog_pool_leaf(k=k)),
+        "laplace(apl8)":       lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: analog_pool_leaf(k=k, m=8)),
+        "laplace(+orbit+apl)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras, leaf=lambda k: analog_pool_leaf(k=k)),
         # + off-phase control key: the gain must be specific to the phase
         "laplace(ppl24c)":        lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875, control=True)),
         "laplace(+orbit+ppl24c)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875, control=True)),
