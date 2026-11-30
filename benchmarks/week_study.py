@@ -77,6 +77,13 @@ MODELS = {
     "TabPFN":      (".venv-tabpfn",    "C", {}),
     "NPTS":        (".venv-gluonts",   "C", {}),
     # arms first run by the per-study launchers now in benchmarks/deprecated/
+    # These sampling arms isolate the CPU RNG; skip them in accelerator runs.
+    **({
+        "Chronos-T5-small": (".venv-chronos", "C", {}),
+        "Moirai-1.0-R-small": (".venv-moirai2", "C", {}),
+        "Moirai-1.1-R-small": (".venv-moirai2", "C", {}),
+        "Moirai-MoE-1.0-R-small": (".venv-moirai2", "C", {}),
+    } if DEVICE == "cpu" else {}),
     "Chronos-2":   (".venv-chronos",   "C", {}),
     "TiRex-2":     (".venv-tirex2",    "C", {}),
     "TiRex-2(wide)": (".venv-tirex2",  "C", {}),
