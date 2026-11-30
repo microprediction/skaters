@@ -72,6 +72,7 @@ def level_anchors():
     levels-fed arms do not score it.
     """
     import math
+    import struct
     import fred
     m4 = None
     for arm in ARMS:
@@ -80,7 +81,8 @@ def level_anchors():
             print(f"[{arm}] no cache, skipped", flush=True)
             continue
         dst = os.path.join(PREDS, f"_levels_{arm}.jsonl")
-        n = ok = 0
+        n = ok = npts = n32 = 0
+        worst = 0.0
         with open(src) as fh, open(dst + ".tmp", "w") as out:
             for line in fh:
                 r = json.loads(line)
@@ -102,8 +104,25 @@ def level_anchors():
                     continue
                 out.write(json.dumps({"sid": sid, "last": vals[-1], "log": is_log}) + "\n")
                 ok += 1
+                # Verify the path the levels-fed arms will actually use: rebuilt backward
+                # from the anchor with the CACHED changes (arm_adapters._level_ctx_batch),
+                # against the levels in the file. Reported in float64 relative error and
+                # as the count of values that differ once cast to float32, which is what
+                # the models see.
+                acc = 0.0
+                for i in range(len(ch), -1, -1):          # vals[i] is the level before change i
+                    rebuilt = math.exp(math.log(vals[-1]) - acc) if is_log else vals[-1] - acc
+                    rel = abs(rebuilt - vals[i]) / max(abs(vals[i]), 1e-300)
+                    worst = max(worst, rel)
+                    npts += 1
+                    if struct.pack("f", rebuilt) != struct.pack("f", vals[i]):
+                        n32 += 1
+                    if i > 0:
+                        acc += ch[i - 1]
         os.replace(dst + ".tmp", dst)
         print(f"[{arm}] level anchors for {ok} of {n} cached series -> {dst}", flush=True)
+        print(f"[{arm}] rebuilt vs actual levels: max relative error {worst:.2e} over {npts} values; "
+              f"{n32} differ after the float32 cast", flush=True)
 
 
 if __name__ == "__main__":

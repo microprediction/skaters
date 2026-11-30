@@ -598,33 +598,49 @@ def chronos2_quantiles_from_contexts(contexts, h=1, batch_size=None):
 # series, log(q) - log(last) for a log-differenced (strictly positive) one.
 # Quantiles commute with a monotone map, so the result is a forecast of the
 # same one-step change, reconstructed and scored exactly as the change-fed
-# arm. h=1 only. The level path is exact: run_arm sets LEVEL_ANCHOR to the
-# (last level, is_log) of the series from preds/_levels_<corpus>.jsonl
-# (build_corpus_cache.py with CORPUS_LEVELS=1) and the path is rebuilt
-# backward from it. A series without an anchor is not scored.
+# arm. h=1 only.
+#
+# The levels are the ACTUAL values from the source file, never rebuilt from the
+# changes: run_arm sets LEVEL_PATH (the file's levels behind the cached change
+# series) and LEVEL_ANCHOR ((last level, is_log), from preds/_levels_<corpus>.jsonl,
+# which build_corpus_cache.py CORPUS_LEVELS=1 writes after checking that the file
+# reproduces the cached changes). A rebuilt path differs from the file in the last
+# float32 digit on 0.1-0.9% of FRED values, which turns a flat series into a
+# jittering one. A series without both is not scored.
 LEVEL_ANCHOR = None
+LEVEL_PATH = None
 
 
 def _level_ctx_batch(ch):
-    """(contexts, last, is_log): the TEST windows of the true level, each CTX long
+    """(contexts, last, is_log): the TEST windows of the actual level, each CTX long
     and ending just before its test step, and the level each window ends on."""
-    if LEVEL_ANCHOR is None:
-        raise ValueError("no level anchor for this series")
-    last_level, is_log = LEVEL_ANCHOR
-    c = np.asarray(ch, dtype=float)
-    after = np.concatenate([np.cumsum(c[::-1])[::-1][1:], [0.0]])   # changes strictly after each index
-    lev = np.exp(math.log(last_level) - after) if is_log else last_level - after
-    n = len(lev); start = n - TEST
+    if LEVEL_ANCHOR is None or LEVEL_PATH is None:
+        raise ValueError("no actual levels for this series")
+    _, is_log = LEVEL_ANCHOR
+    n = len(ch)
+    if len(LEVEL_PATH) < n + 1:
+        raise ValueError("level path shorter than the change series")
+    lev = np.asarray(LEVEL_PATH[-n:], dtype=float)        # lev[i] = the level AFTER change i
+    start = n - TEST
     ctx = np.stack([lev[t - CTX:t] for t in range(start, n)])
     return ctx, ctx[:, -1].copy(), is_log
 
 
 def _level_q_to_change(q, last, is_log):
-    """Level quantiles -> change quantiles. For a log-differenced series a
-    nonpositive level quantile has no log; it is floored at 1e-6 of the level."""
+    """Level quantiles -> change quantiles.
+
+    The models run in float32, so a forecast of "no change" comes back as the
+    float32 rounding of the last level. The last level is rounded the same way
+    before it is subtracted; subtracting the float64 value instead leaves a
+    residue of ~1e-8 of the level, and on a series that sits still that puts a
+    needle-thin predictive just beside the true change of exactly zero (scored
+    -20 nats where the change-fed arm scores +20; found 2026-11-30 on IORB).
+    For a log-differenced series a nonpositive level quantile has no log; it is
+    floored at 1e-6 of the level."""
+    last32 = np.asarray(last, dtype=np.float32).astype(float)
     if not is_log:
-        return q - last[:, None]
-    return np.log(np.maximum(q, 1e-6 * last[:, None])) - np.log(last)[:, None]
+        return q - last32[:, None]
+    return np.log(np.maximum(q, 1e-6 * last32[:, None])) - np.log(last32)[:, None]
 
 
 def chronos2_dists(ch, h=1, levels=False):
