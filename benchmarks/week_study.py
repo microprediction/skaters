@@ -66,6 +66,7 @@ _BASE_ENV = {"CUDA_VISIBLE_DEVICES": "", "PYTORCH_ENABLE_MPS_FALLBACK": "1",
 
 # ---- models: name -> (venv, tier, extra_env). Tier A = fast/big batch. ----------
 # TabPFN is included only when TABPFN_TOKEN is set (one-time license acceptance).
+NATIVE_STUDENT_ARMS = ("Toto-1.0-native", "Lag-Llama(relative-calendar)")
 MODELS = {
     "laplace":     (".venv-sota",      "A", {}),
     "Sundial":     (".venv-sundial",   "C", {}),
@@ -87,6 +88,7 @@ MODELS = {
     "TinyCast":       (".venv-tinycast", "C", {}),
     "TinyCast(flip)": (".venv-tinycast", "C", {}),
     "TinyCast(wide)": (".venv-tinycast", "C", {}),
+    **{name: (".venv-student-heads", "C", {}) for name in NATIVE_STUDENT_ARMS},
     **{f"Toto2-{s}{w}": (".venv-toto2", "C", {})
        for s in ("4m", "22m", "313m", "1B", "2.5B") for w in ("", "(wide)")},
     **{f"Simons-{s}{w}": (".venv-simons", "C", {})
@@ -274,6 +276,8 @@ def main():
         jobs = []
         for k in HORIZONS:
             for name, (venv, tier, extra) in models.items():
+                if name in NATIVE_STUDENT_ARMS and (k != 1 or DEVICE != "cpu"):
+                    continue
                 cap = rnd * (BATCH_A if tier == "A" else BATCH_C)
                 for corpus in CORPORA:
                     jobs.append((name, venv, tier, extra, corpus, cap, k))
