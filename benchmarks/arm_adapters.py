@@ -590,13 +590,37 @@ def chronos2_quantiles_from_contexts(contexts, h=1, batch_size=None):
     return np.sort(quantiles, axis=1)
 
 
-def chronos2_dists(ch, h=1):
+# ---- foundation models fed LEVELS (2026-11-30) ----
+# Every arm in the week study is fed the change series, the scoring target.
+# The foundation models are built for, and pretrained on, raw level series.
+# The "(levels)" arms give the model the same CTX window of the LEVEL (the
+# running sum of the changes: the level itself for differenced series, the
+# log-level for the log-differenced positive ones, up to a constant) and
+# subtract the last level from its quantiles. Quantiles commute with a shift,
+# so the result is a forecast of the same one-step change, reconstructed and
+# scored exactly as the change-fed arm. h=1 only.
+def _level_ctx_batch(ch):
+    """(contexts, last): the TEST windows of the running level, each CTX long and
+    ending just before its test step, and the level each window ends on."""
+    lev = np.cumsum(np.asarray(ch, dtype=float))
+    n = len(lev); start = n - TEST
+    ctx = np.stack([lev[t - CTX:t] for t in range(start, n)])
+    return ctx, ctx[:, -1].copy()
+
+
+def chronos2_dists(ch, h=1, levels=False):
     """Chronos-2 native 21-level quantiles through the same fixed-bandwidth
     reconstruction as TiRex-2, Timestral and t0."""
     try:
-        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
-        contexts = fs._ctx_batch(source)
-        quantiles = chronos2_quantiles_from_contexts(np.asarray(contexts), h=h)
+        if levels:
+            if h != 1:
+                return None
+            contexts, last = _level_ctx_batch(ch)
+            quantiles = chronos2_quantiles_from_contexts(contexts, h=1) - last[:, None]
+        else:
+            source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+            contexts = fs._ctx_batch(source)
+            quantiles = chronos2_quantiles_from_contexts(np.asarray(contexts), h=h)
         spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
         return [fixed_bandwidth_quantile_dist(
             LEVELS21, row, spacing_multiplier=spacing
@@ -1667,14 +1691,21 @@ def timeh2o_quantiles_from_contexts(contexts, h=1, size="v1"):
     return quantiles
 
 
-def timeh2o_dists(ch, h=1, size="v1", recon=None):
+def timeh2o_dists(ch, h=1, size="v1", recon=None, levels=False):
     """TimeH2O deciles reconstructed as benchmark ``Dist`` objects: the tight
     ``quantile_dist`` by default (comparable with the other nine-decile
-    models' tight arms), or ``recon`` such as ``nozzles.nozzle_wide``."""
+    models' tight arms), or ``recon`` such as ``nozzles.nozzle_wide``.
+    ``levels=True`` feeds the running level (see ``_level_ctx_batch``)."""
     try:
-        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
-        contexts = fs._ctx_batch(source)
-        quantiles = timeh2o_quantiles_from_contexts(contexts, h=h, size=size)
+        if levels:
+            if h != 1:
+                return None
+            contexts, last = _level_ctx_batch(ch)
+            quantiles = timeh2o_quantiles_from_contexts(contexts, h=1, size=size) - last[:, None]
+        else:
+            source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+            contexts = fs._ctx_batch(source)
+            quantiles = timeh2o_quantiles_from_contexts(contexts, h=h, size=size)
         rec = recon or fs.quantile_dist
         return [rec(LEVELS9, row) for row in quantiles]
     except Exception as e:                                 # noqa: BLE001
@@ -3804,6 +3835,10 @@ def make_registry(h=1):
         # TimeH2O (#298): nine native deciles, tight and generous reconstructions
         "TimeH2O-v1":            lambda ch: timeh2o_dists(ch, h, "v1"),
         "TimeH2O-v1(wide)":      lambda ch: timeh2o_dists(ch, h, "v1", recon=_wide_recon()),
+        # fed the LEVEL, same change target (arm names cannot contain commas)
+        "TimeH2O-v1(levels)":      lambda ch: timeh2o_dists(ch, h, "v1", levels=True),
+        "TimeH2O-v1(levels+wide)": lambda ch: timeh2o_dists(ch, h, "v1", recon=_wide_recon(), levels=True),
+        "Chronos-2(levels)":       lambda ch: chronos2_dists(ch, h, levels=True),
         "TimeH2O-v1-tiny":       lambda ch: timeh2o_dists(ch, h, "v1-tiny"),
         "TimeH2O-v1-tiny(wide)": lambda ch: timeh2o_dists(ch, h, "v1-tiny", recon=_wide_recon()),
         # Kumo Tabular (#294): regressor on its native quantiles (21 and 99 levels),

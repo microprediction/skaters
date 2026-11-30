@@ -162,6 +162,10 @@ MODELS = {
     "t0-gamma(q21+sym)": (".venv-t0", "C", {}),
     "TimeH2O-v1": (".venv-timeh2o", "C", {}),
     "TimeH2O-v1(wide)": (".venv-timeh2o", "C", {}),
+    # the same models fed the level series instead of the changes (2026-11-30)
+    "TimeH2O-v1(levels)":      (".venv-timeh2o", "C", {}),
+    "TimeH2O-v1(levels+wide)": (".venv-timeh2o", "C", {}),
+    "Chronos-2(levels)":       (".venv-chronos", "C", {}),
     "TimeH2O-v1-tiny": (".venv-timeh2o", "C", {}),
     "TimeH2O-v1-tiny(wide)": (".venv-timeh2o", "C", {}),
     # sandwiches on the fair bases
