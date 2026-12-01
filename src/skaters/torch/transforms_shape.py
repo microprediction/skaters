@@ -159,42 +159,60 @@ class YeoJohnson(TorchTransform):
     def reference_args(self):
         return {"lmbda": float(self.lmbda), "exact": self.exact}
 
-    # the L == 0 and L == 2 cases are the reference's closed-form limits,
-    # taken on the parameter's float value exactly as the reference does
+    # Taylor series at the removable singularities g -> 0 (lmbda -> 0 on y >= 0,
+    # 2 - lmbda -> 0 on y < 0): keeps the exact closed-form limits while
+    # preserving the nonzero parameter derivatives and avoiding cancellation.
+    @staticmethod
+    def _expm1_over_u(u):
+        return 1.0 + u * (0.5 + u * (1.0 / 6.0 + u * (1.0 / 24.0 + u * (1.0 / 120.0 + u / 720.0))))
+
+    @staticmethod
+    def _log1p_over_u(u):
+        return 1.0 + u * (-0.5 + u * (1.0 / 3.0 + u * (-0.25 + u * (0.2 - u / 6.0))))
+
+    @classmethod
+    def _fwd_pos(cls, s, g):
+        a = torch.log1p(s)
+        u = g * a
+        if abs(float(u.detach())) < 1e-3:
+            return a * cls._expm1_over_u(u)
+        return ((s + 1.0) ** g - 1.0) / g
+
+    @classmethod
+    def _inv_pos(cls, t, g):
+        gf = abs(float(g.detach()))
+        if gf == 0.0 or (gf < 1e-3 and abs(float((g * t).detach())) < 1e-3):
+            t_c = torch.clamp(t, max=350.0)
+            u = g * t_c
+            return torch.expm1(torch.clamp(t_c * cls._log1p_over_u(u), max=350.0))
+        base = torch.clamp(g * t + 1.0, min=1e-12)
+        return base ** (1.0 / g) - 1.0
+
+    @classmethod
+    def _dinv_pos(cls, t, g):
+        gf = abs(float(g.detach()))
+        if gf == 0.0 or (gf < 1e-3 and abs(float((g * t).detach())) < 1e-3):
+            t_c = torch.clamp(t, max=350.0)
+            u = g * t_c
+            arg = t_c * cls._log1p_over_u(u) - torch.log1p(u)
+            return torch.exp(torch.clamp(arg, max=350.0))
+        base = torch.clamp(g * t + 1.0, min=1e-12)
+        return base ** (1.0 / g - 1.0)
+
     def _fwd(self, y):
-        L = self.lmbda
-        Lf = float(L.detach())
         if bool(y >= 0.0):
-            return torch.log1p(y) if Lf == 0.0 else ((y + 1.0) ** L - 1.0) / L
-        if Lf == 2.0:
-            return -torch.log1p(-y)
-        return -(((-y + 1.0) ** (2.0 - L) - 1.0) / (2.0 - L))
+            return self._fwd_pos(y, self.lmbda)
+        return -self._fwd_pos(-y, 2.0 - self.lmbda)
 
     def _inv(self, yp):
-        L = self.lmbda
-        Lf = float(L.detach())
         if bool(yp >= 0.0):
-            if Lf == 0.0:
-                return torch.expm1(torch.clamp(yp, max=350.0))
-            base = torch.clamp(L * yp + 1.0, min=1e-12)
-            return base ** (1.0 / L) - 1.0
-        if Lf == 2.0:
-            return 1.0 - torch.exp(torch.clamp(-yp, max=350.0))
-        base = torch.clamp(-(2.0 - L) * yp + 1.0, min=1e-12)
-        return 1.0 - base ** (1.0 / (2.0 - L))
+            return self._inv_pos(yp, self.lmbda)
+        return -self._inv_pos(-yp, 2.0 - self.lmbda)
 
     def _dinv(self, yp):
-        L = self.lmbda
-        Lf = float(L.detach())
         if bool(yp >= 0.0):
-            if Lf == 0.0:
-                return torch.exp(torch.clamp(yp, max=350.0))
-            base = torch.clamp(L * yp + 1.0, min=1e-12)
-            return base ** (1.0 / L - 1.0)
-        if Lf == 2.0:
-            return torch.exp(torch.clamp(-yp, max=350.0))
-        base = torch.clamp(-(2.0 - L) * yp + 1.0, min=1e-12)
-        return base ** (1.0 / (2.0 - L) - 1.0)
+            return self._dinv_pos(yp, self.lmbda)
+        return self._dinv_pos(-yp, 2.0 - self.lmbda)
 
     def forward(self, y, state=None):
         y = _t(y)
