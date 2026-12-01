@@ -23,11 +23,14 @@ def test_registry_exposes_the_arms():
 
 
 def _model_or_skip():
+    """Skips only when a prerequisite is missing: the package, the licence acceptance, or the weights download
+    (huggingface_hub's network and cache errors are OSErrors). Adapter and forecast errors fail the tests."""
     pytest.importorskip("yhatmodels")
+    from yhatmodels.errors import LicenseNotAcceptedError
     try:
         return aa.chakrats_quantiles_from_contexts(np.zeros((1, 32), np.float32) + 1.0)
-    except Exception as e:  # noqa: BLE001
-        pytest.skip(f"ChakraTS-OS-10M not available here (licence token or download): {e}")
+    except (LicenseNotAcceptedError, OSError) as e:
+        pytest.skip(f"ChakraTS-OS-10M weights not available here (licence or download): {e}")
 
 
 def test_forecast_is_sound_on_signed_changes():
