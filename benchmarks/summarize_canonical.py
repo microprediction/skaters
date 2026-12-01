@@ -58,9 +58,9 @@ if BASELINE != "laplace":
 # is not a forecasting problem: its log score only measures how sharply a method
 # spikes at zero. 14% of the weekly corpus is like that (425 of 3,013 test
 # windows are all zero). The rule reads the outcomes y from the store, so it is
-# the same for every method and needs nothing but the store. Default 0: no
-# filter, the behaviour every committed summary was produced with.
-MIN_DISTINCT = int(os.environ.get("CANON_MIN_DISTINCT", "0"))
+# the same for every method and needs nothing but the store. Default 3 (since
+# 2026-12-01); CANON_MIN_DISTINCT=0 reproduces the summaries committed before then.
+MIN_DISTINCT = int(os.environ.get("CANON_MIN_DISTINCT", "3"))
 _COLS = ("y", "q05", "q50", "q95", "logpdf", "crps")
 
 
