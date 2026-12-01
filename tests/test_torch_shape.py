@@ -35,11 +35,8 @@ CASES = [
     ("gaussianize", {"max_knots": 15, "guard": "emin", "slope_cap": 1.5}, "ar", False),
 ]
 
-# gradient cases: yeo_johnson at lmbda=0 takes the closed-form log1p/expm1
-# limit, in which the parameter does not appear, so it has no gradient there
-# log_transform and gaussianize have no continuous parameter
-GRAD_CASES = [c for c in CASES if not (c[0] == "yeo_johnson" and c[1].get("lmbda") == 0.0)
-              and c[0] not in ("log_transform", "gaussianize")]
+# gradient cases: log_transform and gaussianize have no continuous parameter
+GRAD_CASES = [c for c in CASES if c[0] not in ("log_transform", "gaussianize")]
 
 
 @pytest.mark.parametrize("name,kwargs,kind,zm", CASES, ids=lambda c: str(c))
@@ -87,3 +84,84 @@ def test_power_transform_gradient_is_finite_at_exact_zero():
     expect = [math.copysign(abs(float(y)) ** p, float(y)) for y in ys]
     assert [float(v) for v in out] == expect
     assert torch.allclose(back, ys)
+
+
+def test_yeo_johnson_limit_gradients_analytic():
+    """YeoJohnson must preserve the nonzero lambda gradient (and exact values)
+    at its log-limit branches: lmbda=0 on y>=0 and lmbda=2 on y<0."""
+    from skaters.torch.transforms_shape import YeoJohnson
+
+    # Forward: at lmbda=0 (y>=0) and lmbda=2 (y<0), dT/dlmbda = +0.5 * log1p(|y|)^2
+    for lam, y in ((0.0, 3.0), (2.0, -3.0), (0.0, 0.0)):
+        tx = YeoJohnson(lam)
+        x = torch.tensor(y, dtype=torch.float64, requires_grad=True)
+        z = tx._fwd(x)
+        z.backward()
+        a = math.log1p(abs(y))
+        expect_val = a if y >= 0.0 else -a
+        assert math.isclose(float(z.detach()), expect_val, rel_tol=1e-12, abs_tol=1e-12)
+        assert tx.lmbda.grad is not None
+        assert math.isclose(float(tx.lmbda.grad), 0.5 * a * a, rel_tol=1e-12, abs_tol=1e-12)
+        assert math.isclose(float(x.grad), 1.0 / (1.0 + abs(y)), rel_tol=1e-12, abs_tol=1e-12)
+
+    # Inverse: at lmbda=0 (yp>=0) and lmbda=2 (yp<0), d(inv)/dlmbda = -0.5 * yp^2 * exp(|yp|)
+    for lam, yp in ((0.0, 1.5), (2.0, -1.5)):
+        tx = YeoJohnson(lam)
+        z = torch.tensor(yp, dtype=torch.float64, requires_grad=True)
+        y = tx._inv(z)
+        y.backward()
+        t = abs(yp)
+        expect_val = math.expm1(t) if yp >= 0.0 else -math.expm1(t)
+        assert math.isclose(float(y.detach()), expect_val, rel_tol=1e-12, abs_tol=1e-12)
+        assert tx.lmbda.grad is not None
+        assert math.isclose(float(tx.lmbda.grad), -0.5 * t * t * math.exp(t), rel_tol=1e-12, abs_tol=1e-12)
+        assert math.isclose(float(z.grad), math.exp(t), rel_tol=1e-12, abs_tol=1e-12)
+
+    # Inverse Jacobian: d(_dinv)/dlmbda = -t*(t/2+1)*exp(t) at lmbda=0, +t*(t/2+1)*exp(t) at lmbda=2
+    for lam, yp, sign in ((0.0, 1.5, -1.0), (2.0, -1.5, 1.0)):
+        tx = YeoJohnson(lam)
+        z = torch.tensor(yp, dtype=torch.float64, requires_grad=True)
+        dy = tx._dinv(z)
+        dy.backward()
+        t = abs(yp)
+        assert math.isclose(float(dy.detach()), math.exp(t), rel_tol=1e-12, abs_tol=1e-12)
+        assert tx.lmbda.grad is not None
+        assert math.isclose(float(tx.lmbda.grad), sign * t * (0.5 * t + 1.0) * math.exp(t),
+                            rel_tol=1e-12, abs_tol=1e-12)
+        assert math.isclose(float(z.grad), (-sign) * math.exp(t), rel_tol=1e-12, abs_tol=1e-12)
+
+
+@pytest.mark.parametrize("lam", [-1e-4, -1e-6, 0.0, 1e-6, 1e-4, 2.0 - 1e-4, 2.0 - 1e-6, 2.0, 2.0 + 1e-6, 2.0 + 1e-4])
+@pytest.mark.parametrize("val", [-2.2, 2.2])
+def test_yeo_johnson_limit_gradients_finite_diff(lam, val):
+    """Autograd lambda derivatives match central finite differences at and near
+    lmbda=0 and lmbda=2 on both signs for _fwd, _inv, and _dinv."""
+    from skaters.torch.transforms_shape import YeoJohnson
+
+    eps = 1e-6
+    for method in ("_fwd", "_inv", "_dinv"):
+        tx = YeoJohnson(lam)
+        out = getattr(tx, method)(torch.tensor(val, dtype=torch.float64))
+        out.backward()
+        assert tx.lmbda.grad is not None and math.isfinite(float(tx.lmbda.grad))
+
+        with torch.no_grad():
+            hi = float(getattr(YeoJohnson(lam + eps), method)(torch.tensor(val, dtype=torch.float64)))
+            lo = float(getattr(YeoJohnson(lam - eps), method)(torch.tensor(val, dtype=torch.float64)))
+        fd = (hi - lo) / (2.0 * eps)
+        assert math.isclose(float(tx.lmbda.grad), fd, rel_tol=1e-5, abs_tol=1e-6), (
+            method, lam, val, float(tx.lmbda.grad), fd
+        )
+
+
+def test_yeo_johnson_limit_overflow_guard_finite_grad():
+    """Large inverse inputs at lmbda=0 and lmbda=2 stay finite in value and gradient."""
+    from skaters.torch.transforms_shape import YeoJohnson
+
+    for lam, yp in ((0.0, 800.0), (2.0, -800.0)):
+        tx = YeoJohnson(lam)
+        y = tx._inv(torch.tensor(yp, dtype=torch.float64))
+        dy = tx._dinv(torch.tensor(yp, dtype=torch.float64))
+        assert math.isfinite(float(y.detach())) and math.isfinite(float(dy.detach()))
+        (y + dy).backward()
+        assert tx.lmbda.grad is not None and math.isfinite(float(tx.lmbda.grad))
