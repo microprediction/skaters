@@ -1185,6 +1185,98 @@ def ciproto_dists(ch, h=1, recon=None):
         print(f"  ciproto failed: {e}", flush=True); return None
 
 
+# ChakraTS-OS-10M (YHat Labs; weights on the Hub 2026-11-20, downloadable
+# without a Hugging Face login since 2026-11-26; fev-bench submission
+# autogluon/fev#219 merged 2026-11-23; foundationalprediction#16). 10.6M
+# parameters: a decoder-only transformer over patches of 16 steps (model card).
+# Native output: 21 quantile levels (0.01, 0.05, 0.10, ..., 0.95, 0.99) =
+# LEVELS21. Package yhatmodels 0.1.1 from PyPI (Apache-2.0,
+# github.com/yhatlabs/yhatmodels), pinned in benchmarks/chakrats_requirements.lock;
+# weights pinned to CHAKRATS_MODEL_REVISION. Licence: Chakra Non-Commercial
+# Model License 1.0 (research, evaluation and benchmarking; benchmark results
+# may be published without prior approval, Section 6; a benchmark or
+# leaderboard entry names the model "ChakraTS-OS" and cites its model card,
+# Section 5.2). The licence is accepted once with a yhatlabs.com account at
+# https://yhatlabs.com/models/license?license=chakra-nc-1.0&model=ChakraTS-OS-10M
+# before the first download; the token that page shows goes in
+# YHAT_MODELS_TOKEN. Training data per the model card: synthetic series and
+# public real-world time-series data.
+CHAKRATS_MODEL_ID = "yhatlabs/ChakraTS-OS-10M"
+CHAKRATS_MODEL_REVISION = "a3e12f05a8fbe937421dcd3979d1a0fc07d198b2"
+
+_chakrats = None
+def chakrats_quantiles_from_contexts(contexts, h=1):
+    """ChakraTS-OS-10M's native 21-level quantile forecast at horizon ``h``,
+    one row per context: shape ``(n, 21)`` at the levels in ``LEVELS21``.
+
+    Each context row is forecast as its own univariate series: no covariates
+    and no cross-series grouping (``cross_series`` stays off), so rows never
+    read each other. Kept at the model's defaults: the "pro" preset (the
+    history is read at every patch size the model was trained on and the
+    forecasts averaged, for horizons up to 400) and sign-flip averaging
+    (``flip="all"``: the forecast of -x, negated, is averaged in). Switched off
+    because they alter a signed change series: the nonnegativity clip
+    (``clip``) and integer snapping (``snap``).
+    """
+    from yhatmodels import ChakraTS
+
+    global _chakrats
+    if h < 1:
+        raise ValueError("h must be positive")
+    values = np.ascontiguousarray(contexts, dtype=np.float32)
+    if values.ndim != 2 or values.shape[1] < 1:
+        raise ValueError("contexts must be a nonempty two-dimensional array")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("contexts contain nonfinite values")
+    if _chakrats is None:
+        model = ChakraTS.from_pretrained(CHAKRATS_MODEL_ID, device=DEVICE,
+                                         revision=CHAKRATS_MODEL_REVISION)
+        model.presets = {name: dict(settings, clip=False, snap=False)
+                         for name, settings in model.presets.items()}
+        _chakrats = model
+    model = _chakrats
+    levels = np.asarray(model.info["native_quantile_levels"], dtype=float)
+    if levels.shape != (21,) or not np.allclose(levels, LEVELS21):
+        raise ValueError(f"unexpected ChakraTS quantile levels: {levels.tolist()}")
+    batch = int(os.environ.get("CHAKRATS_BATCH", "256"))
+    rows = []
+    for i in range(0, len(values), batch):
+        q = np.asarray(model.forecast(values[i:i + batch], h, quantiles="all"), dtype=float)
+        if q.shape != (len(values[i:i + batch]), h, 21):
+            raise ValueError(f"unexpected ChakraTS forecast shape {q.shape}")
+        rows.append(q[:, h - 1, :])
+    quantiles = np.concatenate(rows, axis=0)
+    if quantiles.shape != (len(values), len(LEVELS21)):
+        raise ValueError(f"unexpected ChakraTS quantile shape: {quantiles.shape}")
+    if not np.all(np.isfinite(quantiles)):
+        raise ValueError("ChakraTS produced nonfinite quantiles")
+    if np.any(np.diff(quantiles, axis=1) < 0.0):
+        raise ValueError("ChakraTS produced crossing quantiles")
+    return quantiles
+
+
+def chakrats_dists(ch, h=1, levels="q9"):
+    """ChakraTS-OS-10M native quantiles reconstructed as benchmark ``Dist``
+    objects, as for Timestral: ``levels="q9"`` keeps the nine deciles and the
+    TiRex-2 reconstruction; ``"q21"`` feeds all 21 levels to the same
+    fixed-bandwidth reconstruction. Both arms share one forecast."""
+    try:
+        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+        contexts = fs._ctx_batch(source)
+        quantiles = _memo_quantiles("chakrats", contexts, h,
+                                    lambda: chakrats_quantiles_from_contexts(contexts, h=h))
+        spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
+        if levels == "q9":
+            return [fixed_bandwidth_quantile_dist(
+                LEVELS9, row[_Q9_IN_21], spacing_multiplier=spacing
+            ) for row in quantiles]
+        return [fixed_bandwidth_quantile_dist(
+            LEVELS21, row, spacing_multiplier=spacing
+        ) for row in quantiles]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  chakrats failed: {e}", flush=True); return None
+
+
 # iAmTime-base-forecast (Anish Saha and Konstantin Shmakov, Walmart; paper
 # arXiv:2603.22586, March 2026; weights on the Hub 2026-09-25; fev-bench
 # submission autogluon/fev#206 merged 2026-10-28; issue #329). 302,139,264
@@ -3396,6 +3488,8 @@ def make_registry(h=1):
            for s in SIMONS_REVISIONS},
         # ci-proto (Continuous Intelligence, 2026-11-11); licence asks attribution for derived releases
         "ci-proto":       lambda ch: ciproto_dists(ch, h),
+        "ChakraTS-OS-10M":      lambda ch: chakrats_dists(ch, h),
+        "ChakraTS-OS-10M(q21)": lambda ch: chakrats_dists(ch, h, "q21"),
         "ci-proto(wide)": lambda ch: ciproto_dists(ch, h, recon=_wide_recon()),
         "iAmTime-base":   lambda ch: iamtime_dists(ch, h),   # 21 native levels
         "TimeSSM-2.5M":   lambda ch: timessm_dists(ch, h),
