@@ -53,7 +53,29 @@ PER_SERIES_MODELS = {m for m in os.environ.get("CANON_PER_SERIES_MODELS", "").sp
 PAIRS = [m for m in os.environ.get("CANON_PAIRS", "").split(",") if m]
 if BASELINE != "laplace":
     SUFFIX = f"{SUFFIX}_vs_{BASELINE}"
+# CANON_MIN_DISTINCT=n drops a series unless its scored outcomes take at least n
+# distinct values. A dead series (every change in the test window exactly zero)
+# is not a forecasting problem: its log score only measures how sharply a method
+# spikes at zero. 14% of the weekly corpus is like that (425 of 3,013 test
+# windows are all zero). The rule reads the outcomes y from the store, so it is
+# the same for every method and needs nothing but the store. Default 3 (since
+# 2026-12-01); CANON_MIN_DISTINCT=0 reproduces the summaries committed before then.
+MIN_DISTINCT = int(os.environ.get("CANON_MIN_DISTINCT", "3"))
 _COLS = ("y", "q05", "q50", "q95", "logpdf", "crps")
+
+
+def drop_dead_series(store):
+    """Remove every method's rows for series whose outcomes take fewer than
+    MIN_DISTINCT distinct values. Returns {study: number of series dropped}."""
+    distinct = {}
+    for (study, series, _), d in store.items():
+        y = d["y"][np.isfinite(d["y"])]
+        distinct[(study, series)] = max(distinct.get((study, series), 0), len(np.unique(y)))
+    dead = {k for k, n in distinct.items() if n < MIN_DISTINCT}
+    for k in [k for k in store if (k[0], k[1]) in dead]:
+        del store[k]
+    out = collections.Counter(study for study, _ in dead)
+    return dict(out)
 
 
 def load_all():
@@ -87,6 +109,10 @@ def _series_mean(a, floor=None):
 
 def main():
     store = load_all()
+    if MIN_DISTINCT > 0 and store:
+        dropped = drop_dead_series(store)
+        print(f"[summarize] CANON_MIN_DISTINCT={MIN_DISTINCT}: dropped series with fewer distinct outcomes: "
+              f"{dict(sorted(dropped.items()))}", flush=True)
     if not store:
         print("[summarize] no per-step data yet under preds/", flush=True)
         return

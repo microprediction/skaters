@@ -22,6 +22,7 @@ per-step store under preds/ is gitignored and regenerable.
 Stop cleanly by creating benchmarks/preds/STOP. Env knobs below.
 """
 from __future__ import annotations
+import glob
 import os
 import subprocess
 import sys
@@ -30,6 +31,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
+sys.path.insert(0, _HERE)
+import fred  # noqa: E402  (stdlib only)
+# Licence tokens for gated arms, from the gitignored .env when not already exported,
+# so the gates below see them and every job inherits them.
+fred.load_env_keys(("YHAT_MODELS_TOKEN", "TABPFN_TOKEN"))
 PREDS = os.path.join(_HERE, os.environ.get("WEEK_PREDS", "preds"))
 STOP = os.path.join(PREDS, "STOP")
 ARM_H = os.environ.get("WEEK_H", "1")   # forecast horizon k (1 = canonical study).
@@ -101,6 +107,9 @@ MODELS = {
     "CSP":         (".venv-csp",       "C", {}),
     "Tafsut-base":       (".venv-tafsut", "C", {}),
     "Tafsut-base(wide)": (".venv-tafsut", "C", {}),
+    # gated (see enabled_models): joins once the licence token or the weights are present (PR #418)
+    "ChakraTS-OS-10M":      (".venv-chakrats", "C", {"YHATMODELS_NO_BROWSER": "1"}),
+    "ChakraTS-OS-10M(q21)": (".venv-chakrats", "C", {"YHATMODELS_NO_BROWSER": "1"}),
     "PatchTST-FM-r2(q99)":  (".venv-patchtstfm", "C", {}),
     "PatchTST-FM-r2":       (".venv-patchtstfm", "C", {}),
     "PatchTST-FM-r2(wide)": (".venv-patchtstfm", "C", {}),
@@ -122,6 +131,22 @@ MODELS = {
     "AutoETS":     (".venv-sota",      "C", {}),
     "AutoTheta":   (".venv-sota",      "C", {}),
     "GARCH-t":     (".venv-sota",      "C", {}),
+    # Svetunkov's smooth package (#411): ADAM, ES, CES, MSARIMA, each with automatic selection
+    "smooth-AutoADAM":    (".venv-smooth", "C", {}),
+    "smooth-ES":          (".venv-smooth", "C", {}),
+    "smooth-AutoCES":     (".venv-smooth", "C", {}),
+    "smooth-AutoMSARIMA": (".venv-smooth", "C", {}),
+    # nearest-neighbour arms (2026-11-30): analogue mean candidate in the pool, gated pool leaves
+    "laplace(+orbit)":        (".venv-sota", "C", {}),
+    "laplace(apl)":           (".venv-sota", "C", {}),
+    "laplace(+orbit+apl)":    (".venv-sota", "C", {}),
+    "laplace(ppl24c)":        (".venv-sota", "C", {}),
+    "laplace(+orbit+ppl24c)": (".venv-sota", "C", {}),
+    # HAR scale transform, QLIKE vs squared-error fit (#414); alone and under laplace
+    "HAR-qlike":        (".venv-sota", "C", {}),
+    "HAR-mse":          (".venv-sota", "C", {}),
+    "laplace(har)":     (".venv-sota", "C", {}),
+    "laplace(har-mse)": (".venv-sota", "C", {}),
     # generous (3x bandwidth) reconstruction of the same quantile forecasts (#269)
     "Chronos(wide)":  (".venv-chronos",   "C", {}),
     "TimesFM(wide)":  (".venv-timesfm",   "C", {}),
@@ -142,6 +167,10 @@ MODELS = {
     "t0-gamma(q21+sym)": (".venv-t0", "C", {}),
     "TimeH2O-v1": (".venv-timeh2o", "C", {}),
     "TimeH2O-v1(wide)": (".venv-timeh2o", "C", {}),
+    # the same models fed the level series instead of the changes (2026-11-30)
+    "TimeH2O-v1(levels)":      (".venv-timeh2o", "C", {}),
+    "TimeH2O-v1(levels+wide)": (".venv-timeh2o", "C", {}),
+    "Chronos-2(levels)":       (".venv-chronos", "C", {}),
     "TimeH2O-v1-tiny": (".venv-timeh2o", "C", {}),
     "TimeH2O-v1-tiny(wide)": (".venv-timeh2o", "C", {}),
     # sandwiches on the fair bases
@@ -208,6 +237,12 @@ def enabled_models():
             continue
         if name == "TabPFN" and not os.environ.get("TABPFN_TOKEN"):
             continue            # gated: skip until the token is provided
+        if name.startswith("ChakraTS") and not (
+                os.environ.get("YHAT_MODELS_TOKEN")
+                or os.path.exists(os.path.expanduser("~/.cache/yhatmodels/token"))
+                or glob.glob(os.path.expanduser(
+                    "~/.cache/huggingface/hub/models--yhatlabs--ChakraTS-OS-10M/snapshots/*/model.safetensors"))):
+            continue            # gated: a licence acceptance with a yhatlabs.com account, the user's to do
         out[name] = (venv, tier, extra)
     return out
 

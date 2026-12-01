@@ -33,6 +33,9 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fred
+fred.load_env_keys(("YHAT_MODELS_TOKEN", "TABPFN_TOKEN"))   # gated arms: tokens from the gitignored .env
+
 import corpus
 import arm_adapters as aa
 from predictions import PredictionWriter
@@ -108,8 +111,41 @@ def main():
     print(f"[run_arm] {ARM}: {len(series)} series (shard {sorted(SHARDS)}/{NSHARD}), "
           f"methods={METHODS} CTX={CTX} TEST={TEST} h={ARM_H} dev={aa.DEVICE}", flush=True)
 
+    # level anchors (build_corpus_cache.py, CORPUS_LEVELS=1): the level each cached
+    # change series ends on, read only when a levels-fed arm is requested
+    anchors = {}
+    apath = os.path.join(_PREDS, f"_levels_{ARM}.jsonl")
+    if any("(levels" in m for m in METHODS) and os.path.exists(apath):
+        with open(apath) as fh:
+            for line in fh:
+                r = json.loads(line)
+                anchors[r["sid"]] = (float(r["last"]), bool(r["log"]))
+
+    _m4 = {}
+
+    def actual_levels(sid, n_changes):
+        """The ACTUAL levels behind a cached change series, from the source file
+        (never rebuilt from the changes: a rebuilt path differs from the file in
+        the last float32 digit on ~0.1-0.9% of FRED values, enough to turn a flat
+        series into a jittering one). The anchor file certifies that the first
+        n_changes + 1 file values reproduce the cached changes."""
+        if ARM == "m4-hourly":
+            if not _m4:
+                import build_corpus_cache
+                _m4.update(build_corpus_cache._m4_levels())
+            vals = _m4.get(sid)
+        else:
+            import fred
+            vals = [v for _, v in fred._load_levels(sid)] \
+                if os.path.exists(os.path.join(fred._CACHE, f"{sid}.csv")) else None
+        if not vals or len(vals) < n_changes + 1:
+            return None
+        return vals[:n_changes + 1]
+
     scored = skipped = 0
     for j, (sid, title, ch) in series:
+        aa.LEVEL_ANCHOR = anchors.get(sid)
+        aa.LEVEL_PATH = actual_levels(sid, len(ch)) if aa.LEVEL_ANCHOR is not None else None
         ch = ch[-aa.fs.HIST:]
         if len(ch) < MINLEN:
             skipped += 1

@@ -590,13 +590,72 @@ def chronos2_quantiles_from_contexts(contexts, h=1, batch_size=None):
     return np.sort(quantiles, axis=1)
 
 
-def chronos2_dists(ch, h=1):
+# ---- foundation models fed LEVELS (2026-11-30) ----
+# Every arm in the week study is fed the change series, the scoring target.
+# The foundation models are built for, and pretrained on, raw level series.
+# The "(levels)" arms give the model the same CTX window of the TRUE LEVEL and
+# map its level quantiles back to the change: q - last for a differenced
+# series, log(q) - log(last) for a log-differenced (strictly positive) one.
+# Quantiles commute with a monotone map, so the result is a forecast of the
+# same one-step change, reconstructed and scored exactly as the change-fed
+# arm. h=1 only.
+#
+# The levels are the ACTUAL values from the source file, never rebuilt from the
+# changes: run_arm sets LEVEL_PATH (the file's levels behind the cached change
+# series) and LEVEL_ANCHOR ((last level, is_log), from preds/_levels_<corpus>.jsonl,
+# which build_corpus_cache.py CORPUS_LEVELS=1 writes after checking that the file
+# reproduces the cached changes). A rebuilt path differs from the file in the last
+# float32 digit on 0.1-0.9% of FRED values, which turns a flat series into a
+# jittering one. A series without both is not scored.
+LEVEL_ANCHOR = None
+LEVEL_PATH = None
+
+
+def _level_ctx_batch(ch):
+    """(contexts, last, is_log): the TEST windows of the actual level, each CTX long
+    and ending just before its test step, and the level each window ends on."""
+    if LEVEL_ANCHOR is None or LEVEL_PATH is None:
+        raise ValueError("no actual levels for this series")
+    _, is_log = LEVEL_ANCHOR
+    n = len(ch)
+    if len(LEVEL_PATH) < n + 1:
+        raise ValueError("level path shorter than the change series")
+    lev = np.asarray(LEVEL_PATH[-n:], dtype=float)        # lev[i] = the level AFTER change i
+    start = n - TEST
+    ctx = np.stack([lev[t - CTX:t] for t in range(start, n)])
+    return ctx, ctx[:, -1].copy(), is_log
+
+
+def _level_q_to_change(q, last, is_log):
+    """Level quantiles -> change quantiles.
+
+    The models run in float32, so a forecast of "no change" comes back as the
+    float32 rounding of the last level. The last level is rounded the same way
+    before it is subtracted; subtracting the float64 value instead leaves a
+    residue of ~1e-8 of the level, and on a series that sits still that puts a
+    needle-thin predictive just beside the true change of exactly zero (scored
+    -20 nats where the change-fed arm scores +20; found 2026-11-30 on IORB).
+    For a log-differenced series a nonpositive level quantile has no log; it is
+    floored at 1e-6 of the level."""
+    last32 = np.asarray(last, dtype=np.float32).astype(float)
+    if not is_log:
+        return q - last32[:, None]
+    return np.log(np.maximum(q, 1e-6 * last32[:, None])) - np.log(last32)[:, None]
+
+
+def chronos2_dists(ch, h=1, levels=False):
     """Chronos-2 native 21-level quantiles through the same fixed-bandwidth
     reconstruction as TiRex-2, Timestral and t0."""
     try:
-        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
-        contexts = fs._ctx_batch(source)
-        quantiles = chronos2_quantiles_from_contexts(np.asarray(contexts), h=h)
+        if levels:
+            if h != 1:
+                return None
+            contexts, last, is_log = _level_ctx_batch(ch)
+            quantiles = _level_q_to_change(chronos2_quantiles_from_contexts(contexts, h=1), last, is_log)
+        else:
+            source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+            contexts = fs._ctx_batch(source)
+            quantiles = chronos2_quantiles_from_contexts(np.asarray(contexts), h=h)
         spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
         return [fixed_bandwidth_quantile_dist(
             LEVELS21, row, spacing_multiplier=spacing
@@ -1667,14 +1726,22 @@ def timeh2o_quantiles_from_contexts(contexts, h=1, size="v1"):
     return quantiles
 
 
-def timeh2o_dists(ch, h=1, size="v1", recon=None):
+def timeh2o_dists(ch, h=1, size="v1", recon=None, levels=False):
     """TimeH2O deciles reconstructed as benchmark ``Dist`` objects: the tight
     ``quantile_dist`` by default (comparable with the other nine-decile
-    models' tight arms), or ``recon`` such as ``nozzles.nozzle_wide``."""
+    models' tight arms), or ``recon`` such as ``nozzles.nozzle_wide``.
+    ``levels=True`` feeds the running level (see ``_level_ctx_batch``)."""
     try:
-        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
-        contexts = fs._ctx_batch(source)
-        quantiles = timeh2o_quantiles_from_contexts(contexts, h=h, size=size)
+        if levels:
+            if h != 1:
+                return None
+            contexts, last, is_log = _level_ctx_batch(ch)
+            quantiles = _level_q_to_change(
+                timeh2o_quantiles_from_contexts(contexts, h=1, size=size), last, is_log)
+        else:
+            source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+            contexts = fs._ctx_batch(source)
+            quantiles = timeh2o_quantiles_from_contexts(contexts, h=h, size=size)
         rec = recon or fs.quantile_dist
         return [rec(LEVELS9, row) for row in quantiles]
     except Exception as e:                                 # noqa: BLE001
@@ -1730,6 +1797,98 @@ def tafsut_dists(ch, h=1, size="base", recon=None):
         return [rec(levels, row) for row in quantiles]
     except Exception as e:                                 # noqa: BLE001
         print(f"  tafsut failed: {e}", flush=True); return None
+
+
+# ChakraTS-OS-10M (YHat Labs; weights on the Hub 2026-11-20, downloadable
+# without a Hugging Face login since 2026-11-26; fev-bench submission
+# autogluon/fev#219 merged 2026-11-23; foundationalprediction#16). 10.6M
+# parameters: a decoder-only transformer over patches of 16 steps (model card).
+# Native output: 21 quantile levels (0.01, 0.05, 0.10, ..., 0.95, 0.99) =
+# LEVELS21. Package yhatmodels 0.1.1 from PyPI (Apache-2.0,
+# github.com/yhatlabs/yhatmodels), pinned in benchmarks/chakrats_requirements.lock;
+# weights pinned to CHAKRATS_MODEL_REVISION. Licence: Chakra Non-Commercial
+# Model License 1.0 (research, evaluation and benchmarking; benchmark results
+# may be published without prior approval, Section 6; a benchmark or
+# leaderboard entry names the model "ChakraTS-OS" and cites its model card,
+# Section 5.2). The licence is accepted once with a yhatlabs.com account at
+# https://yhatlabs.com/models/license?license=chakra-nc-1.0&model=ChakraTS-OS-10M
+# before the first download; the token that page shows goes in
+# YHAT_MODELS_TOKEN. Training data per the model card: synthetic series and
+# public real-world time-series data.
+CHAKRATS_MODEL_ID = "yhatlabs/ChakraTS-OS-10M"
+CHAKRATS_MODEL_REVISION = "a3e12f05a8fbe937421dcd3979d1a0fc07d198b2"
+
+_chakrats = None
+def chakrats_quantiles_from_contexts(contexts, h=1):
+    """ChakraTS-OS-10M's native 21-level quantile forecast at horizon ``h``,
+    one row per context: shape ``(n, 21)`` at the levels in ``LEVELS21``.
+
+    Each context row is forecast as its own univariate series: no covariates
+    and no cross-series grouping (``cross_series`` stays off), so rows never
+    read each other. Kept at the model's defaults: the "pro" preset (the
+    history is read at every patch size the model was trained on and the
+    forecasts averaged, for horizons up to 400) and sign-flip averaging
+    (``flip="all"``: the forecast of -x, negated, is averaged in). Switched off
+    because they alter a signed change series: the nonnegativity clip
+    (``clip``) and integer snapping (``snap``).
+    """
+    from yhatmodels import ChakraTS
+
+    global _chakrats
+    if h < 1:
+        raise ValueError("h must be positive")
+    values = np.ascontiguousarray(contexts, dtype=np.float32)
+    if values.ndim != 2 or values.shape[1] < 1:
+        raise ValueError("contexts must be a nonempty two-dimensional array")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("contexts contain nonfinite values")
+    if _chakrats is None:
+        model = ChakraTS.from_pretrained(CHAKRATS_MODEL_ID, device=DEVICE,
+                                         revision=CHAKRATS_MODEL_REVISION)
+        model.presets = {name: dict(settings, clip=False, snap=False)
+                         for name, settings in model.presets.items()}
+        _chakrats = model
+    model = _chakrats
+    levels = np.asarray(model.info["native_quantile_levels"], dtype=float)
+    if levels.shape != (21,) or not np.allclose(levels, LEVELS21):
+        raise ValueError(f"unexpected ChakraTS quantile levels: {levels.tolist()}")
+    batch = int(os.environ.get("CHAKRATS_BATCH", "256"))
+    rows = []
+    for i in range(0, len(values), batch):
+        q = np.asarray(model.forecast(values[i:i + batch], h, quantiles="all"), dtype=float)
+        if q.shape != (len(values[i:i + batch]), h, 21):
+            raise ValueError(f"unexpected ChakraTS forecast shape {q.shape}")
+        rows.append(q[:, h - 1, :])
+    quantiles = np.concatenate(rows, axis=0)
+    if quantiles.shape != (len(values), len(LEVELS21)):
+        raise ValueError(f"unexpected ChakraTS quantile shape: {quantiles.shape}")
+    if not np.all(np.isfinite(quantiles)):
+        raise ValueError("ChakraTS produced nonfinite quantiles")
+    if np.any(np.diff(quantiles, axis=1) < 0.0):
+        raise ValueError("ChakraTS produced crossing quantiles")
+    return quantiles
+
+
+def chakrats_dists(ch, h=1, levels="q9"):
+    """ChakraTS-OS-10M native quantiles reconstructed as benchmark ``Dist``
+    objects, as for Timestral: ``levels="q9"`` keeps the nine deciles and the
+    TiRex-2 reconstruction; ``"q21"`` feeds all 21 levels to the same
+    fixed-bandwidth reconstruction. Both arms share one forecast."""
+    try:
+        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+        contexts = fs._ctx_batch(source)
+        quantiles = _memo_quantiles("chakrats", contexts, h,
+                                    lambda: chakrats_quantiles_from_contexts(contexts, h=h))
+        spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
+        if levels == "q9":
+            return [fixed_bandwidth_quantile_dist(
+                LEVELS9, row[_Q9_IN_21], spacing_multiplier=spacing
+            ) for row in quantiles]
+        return [fixed_bandwidth_quantile_dist(
+            LEVELS21, row, spacing_multiplier=spacing
+        ) for row in quantiles]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  chakrats failed: {e}", flush=True); return None
 
 
 # Granite PatchTST-FM r2 (IBM, 2026-08), ~385M, OpenMDW-1.0. GIFT-Eval CRPS 0.467,
@@ -2819,6 +2978,53 @@ def statsforecast_dists(ch, h=1, model="AutoARIMA", nsteps=None):
     return out if len(out) == ns else None
 
 
+# smooth (Svetunkov, Theodosiou, Tsaprounis; PyPI smooth 1.2.0, LGPL-2.1), issue #411.
+# Single-source-of-error state-space models with automatic selection by AICc.
+# Each fit takes 0.01-0.2 s, so selection AND estimation are redone at every test
+# step (fully refit, no frozen order). TBATS is left out: smooth 1.2.0 returned a
+# degenerate forecast (mean 0, lower bound 0) on a plain random-walk series.
+SMOOTH_MODELS = ("AutoADAM", "ES", "AutoCES", "AutoMSARIMA")
+
+
+def smooth_dists(ch, h=1, model="AutoADAM", nsteps=None):
+    """TEST per-step predictives from a ``smooth`` model refit every step on the
+    trailing ``CLASSICAL_FIT_WIN`` history, the same windows and targets as
+    ``statsforecast_dists``. smooth's analytic ("approximate") 90% interval is read
+    as a Gaussian scale, as for the statsforecast arms; with additive errors (the
+    change series are signed, so selection lands on additive models) the h=1
+    predictive is Gaussian and the band is exact."""
+    import warnings
+    import smooth
+    import bench_core as bc
+    ns = nsteps or TEST
+    y = np.asarray(ch, float)[-(CLASSICAL_FIT_WIN + ns + h):]
+    n = len(y)
+    m = _season()
+    lags = [1] if m == 1 else [1, m]
+    mk = {"AutoADAM": lambda: smooth.AutoADAM(model="ZXZ", lags=lags),
+          "ES": lambda: smooth.ES(model="ZXZ", lags=lags),
+          "AutoCES": lambda: smooth.AutoCES(lags=lags),
+          "AutoMSARIMA": lambda: smooth.AutoMSARIMA(lags=lags)}[model]
+    out = []
+    for j in range(ns):
+        train = y[:n - h - ns + 1 + j]                   # forecast origin h steps before y[n - ns + j]
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                fm = mk()
+                fitted = fm.fit(train)
+                fitted = fitted if hasattr(fitted, "predict") else fm
+                p = fitted.predict(h=h, interval="approximate", level=[0.9])
+            mu = float(p.mean.iloc[h - 1])
+            lo, hi = float(p.lower.iloc[h - 1, 0]), float(p.upper.iloc[h - 1, 0])
+        except Exception:                               # noqa: BLE001
+            return None
+        if not (math.isfinite(mu) and math.isfinite(lo) and math.isfinite(hi)) or hi <= lo:
+            return None                                  # the fit failed on this series: not scored
+        out.append(bc.gauss_dist(mu, lo, hi))
+    return out
+
+
 def garch_t_dists(ch, h=1):
     """TEST per-step GARCH(1,1)-t predictives on the changes, refit every step
     on the trailing window (one-step only)."""
@@ -2856,7 +3062,7 @@ def garch_t_dists(ch, h=1):
 # same three seasonal families added at extra periods (seasonal difference,
 # hedged seasonal anchor, and seasonal difference + EMA), everything else
 # identical. laplace's defaults are untouched.
-def laplace_extra_periods(k=1, periods=(52,), tails="gpd", fourier=(), shash_grid=(), octave=False, extra=None):
+def laplace_extra_periods(k=1, periods=(52,), tails="gpd", fourier=(), shash_grid=(), octave=False, extra=None, leaf=None):
     from functools import partial
     from skaters import api as _api
     from skaters.conjugate import conjugate as _conj
@@ -2890,7 +3096,7 @@ def laplace_extra_periods(k=1, periods=(52,), tails="gpd", fourier=(), shash_gri
                 depths.append(2)
         for chain, depth in (extra(kk) if extra else ()):   # untested transforms: POOL_EXTRAS
             cands.append(chain); depths.append(depth)
-        f = terminal_leaf_ensemble(cands, k=kk, leaf_fn=_api._objective_leaf("crps", 0.03),
+        f = terminal_leaf_ensemble(cands, k=kk, leaf_fn=leaf or _api._objective_leaf("crps", 0.03),
                                    learning_rate=0.8, complexity_penalty=0.005, depths=depths,
                                    max_components=20, forget=0.99)
         return _api._project(f, k=kk)
@@ -2901,8 +3107,8 @@ def laplace_extra_periods(k=1, periods=(52,), tails="gpd", fourier=(), shash_gri
     return _api._parade(f, k=k)
 
 
-def laplace_extra_periods_dists(ch, h=1, periods=(52,), fourier=(), shash_grid=(), octave=False, extra=None):
-    f = laplace_extra_periods(h, periods, fourier=fourier, shash_grid=shash_grid, octave=octave, extra=extra); st = None; queue = []; out = []
+def laplace_extra_periods_dists(ch, h=1, periods=(52,), fourier=(), shash_grid=(), octave=False, extra=None, leaf=None):
+    f = laplace_extra_periods(h, periods, fourier=fourier, shash_grid=shash_grid, octave=octave, extra=extra, leaf=leaf); st = None; queue = []; out = []
     start = len(ch) - TEST
     for i, yv in enumerate(ch):
         if len(queue) >= h and i >= start:
@@ -2952,6 +3158,38 @@ def laplace_seasonal_scale_dists(ch, h=1, period=24, inside=False, center=False)
         queue.append(d)
         if len(queue) > h:
             queue.pop(0)
+    return out
+
+
+# ---- HAR scale transform, QLIKE vs squared-error fit (issue #414) ----
+# Corsi's heterogeneous autoregression on the squared deviations, learned
+# online (pool_transforms.har). The two losses differ only in the fitting
+# objective: the coherence question of Puke and Schweikert (SSRN 5233349).
+#   HAR-qlike / HAR-mse:            the transform alone, a Gaussian predictive
+#   laplace(har) / laplace(har-mse): laplace forecasting the HAR-standardised series
+# Windows follow the corpus frequency (Corsi's 1/5/22 is for daily data). h=1.
+HAR_WINDOWS = {"daily": (1, 5, 22), "weekly": (1, 4, 13), "monthly": (1, 3, 12),
+               "m4-hourly": (1, 24, 168)}
+
+
+def har_dists(ch, h=1, loss="qlike", inner="unit"):
+    if h != 1:
+        return None
+    from skaters.conjugate import conjugate
+    import pool_transforms as pt
+    win = HAR_WINDOWS.get(os.environ.get("ARM_CORPUS", ""), (1, 5, 22))
+    if inner == "unit":
+        def base(y, st):                                  # fixed N(0, 1): the transform's own predictive
+            return [Dist.gaussian(0.0, 1.0)], st
+    else:
+        base = laplace(1)
+    f = conjugate(base, pt.har(windows=win, loss=loss), k=1); st = None; prev = None; out = []
+    start = len(ch) - TEST
+    for i, yv in enumerate(ch):
+        if prev is not None and i >= start:
+            out.append(prev)
+        d, st = f(yv, st)
+        prev = d[0]
     return out
 
 
@@ -3272,6 +3510,194 @@ def phase_fourier_leaf(k=1, periods=(24,), J=3, lr=0.02, forget=0.99, eta=1.0, p
         return [out], state
     return _leaf
 
+# ---- same-phase pool as the TERMINAL LEAF (2026-11-30) ----
+# laplace(+spool24) put the same-phase pool in the trunk, where only its mean
+# survives (+0.008 on hourly). Here it is the leaf's predictive: a mixture with
+# one Gaussian on each of the last m same-phase RESIDUALS (the leaf sees the
+# trunk's residual, not y, so the pool is the residual's conditional law by
+# phase: location and shape as well as the scale that phase_fourier_leaf
+# carries), recency weights lam^j, bandwidth an EWMA of the nearest-neighbour
+# distance floored at bw_floor base sigmas, blended with eps of the plain leaf
+# so a miss costs at most log(1/eps). Issued only when its discounted mean
+# log-score gain over the plain leaf exceeds tgate standard errors (the gate
+# that made pfz24t2m800 inert on FRED); otherwise the plain leaf, unchanged.
+def gated_pool_leaf(k=1, period=24, m=8, lam=0.8, alpha=0.05, eps=0.2, bw_floor=0.05,
+                    tgate=2.0, dm_forget=0.99875, control=False):
+    """control=True adds a second key to the gate. A CONTROL pool is built the
+    same way from residuals half a period out of phase. The same-phase pool is
+    issued only if it beats the plain leaf AND the control pool, each by tgate
+    standard errors. A sticky series (a policy rate: changes almost always 0)
+    looks the same at every lag, so its control pool matches the same-phase
+    pool and the gate stays shut; the gain has to be specific to the phase."""
+    from skaters.leaf import crps_leaf
+    base = crps_leaf(k=k, scale_alpha=0.03)
+    off = period // 2
+    span = period * m + off + 1
+
+    def _track(st, key, dlt):
+        st[key][0] = dm_forget * st[key][0] + (1 - dm_forget) * dlt
+        st[key][1] = dm_forget * st[key][1] + (1 - dm_forget) * dlt * dlt
+        st[key][2] = dm_forget * st[key][2] + 1.0
+
+    def _t(st, key):
+        mu, sq, n = st[key]
+        if n < 30:
+            return -1e18
+        return mu / math.sqrt(max(sq - mu * mu, 1e-12) / n)
+
+    def _nn(buf, r, shift):
+        past = [buf[-(period * j + shift)] for j in range(1, m + 1) if len(buf) >= period * j + shift]
+        return min(abs(r - v) for v in past) if past else None
+
+    def _pool(buf, shift, h, sig, base_pred):
+        comps = []
+        for j in range(1, m + 1):
+            idx = len(buf) - period * j - shift          # shift=0: same phase as the next tick
+            if idx < 0:
+                break
+            comps.append((lam ** (j - 1), buf[idx]))
+        if len(comps) < 3 or h is None or not sig > 0.0:
+            return base_pred
+        bw = max(h, bw_floor * sig, 1e-12)
+        tot = sum(w for w, _ in comps)
+        out = Dist.combine([Dist([(w / tot, mu, bw) for w, mu in comps]), base_pred], [1.0 - eps, eps])
+        return out.prune(20) if len(out) > 20 else out
+
+    def _leaf(r, state):
+        if state is None:
+            state = {"base": None, "buf": [], "h": None, "hc": None, "pending": None,
+                     "g": [0.0, 0.0, 0.0], "gc": [0.0, 0.0, 0.0]}
+        buf = state["buf"]
+        if state["pending"] is not None and math.isfinite(r):
+            lp = []
+            for d in state["pending"]:
+                x = d.logpdf(r)
+                lp.append(20.0 if x > 20.0 else (-20.0 if not (x >= -20.0) else x))
+            _track(state, "g", lp[1] - lp[0])            # same-phase pool over the plain leaf
+            _track(state, "gc", lp[1] - lp[2])           # same-phase pool over the control pool
+        if math.isfinite(r):
+            for key, shift in (("h", 0), ("hc", off)):
+                nn = _nn(buf, r, shift)
+                if nn is not None:
+                    state[key] = nn if state[key] is None else state[key] + alpha * (nn - state[key])
+        buf.append(r if math.isfinite(r) else 0.0)
+        if len(buf) > span:
+            del buf[0]
+        bd, state["base"] = base(r, state["base"])
+        base_pred = bd[0]
+        sig = math.sqrt(max(state["base"].get("v", 0.0), 0.0))
+        alt = _pool(buf, 0, state["h"], sig, base_pred)
+        ctrl = _pool(buf, off, state["hc"], sig, base_pred) if control else base_pred
+        state["pending"] = [base_pred, alt, ctrl]
+        if _t(state, "g") > tgate and (not control or _t(state, "gc") > tgate):
+            return [alt], state
+        return [base_pred], state
+    return _leaf
+
+
+# ---- analogue pool as the terminal leaf: neighbours by recent residual PATH ----
+# gated_pool_leaf picks neighbours by clock phase. The 2026-11-17 occupancy
+# work found that nearest-neighbour predictability of laplace's own residuals
+# tracks where foundation models beat it (rho +0.43 with Chronos-2's gain on
+# hourly), with no period involved. This leaf is that finding as a component:
+# the pool sits on the residuals that FOLLOWED the K past windows whose last m
+# residuals were closest to the current last m. Same bandwidth rule, blend and
+# standard-error gate as gated_pool_leaf. Control key: a pool on the K most
+# RECENT residuals, so the gain must come from the similarity matching (a
+# sticky series' nearest windows and recent windows are the same zeros).
+def analog_pool_leaf(k=1, m=3, K=8, window=600, alpha=0.05, eps=0.2, bw_floor=0.05,
+                     tgate=2.0, dm_forget=0.99875, control=True):
+    from skaters.leaf import crps_leaf
+    base = crps_leaf(k=k, scale_alpha=0.03)
+
+    def _track(st, key, dlt):
+        st[key][0] = dm_forget * st[key][0] + (1 - dm_forget) * dlt
+        st[key][1] = dm_forget * st[key][1] + (1 - dm_forget) * dlt * dlt
+        st[key][2] = dm_forget * st[key][2] + 1.0
+
+    def _t(st, key):
+        mu, sq, n = st[key]
+        if n < 30:
+            return -1e18
+        return mu / math.sqrt(max(sq - mu * mu, 1e-12) / n)
+
+    def _neighbours(buf):
+        n = len(buf)
+        if n < m + K + 1:
+            return None
+        cur = buf[n - m:]
+        cands = []
+        for s in range(m, n):                        # buf[s-m:s] a past window, buf[s] what followed
+            d = 0.0
+            for j in range(m):
+                e = buf[s - m + j] - cur[j]
+                d += e * e
+            cands.append((d, buf[s]))
+        cands.sort(key=lambda t: t[0])
+        return [v for _, v in cands[:K]]
+
+    def _mix(centres, h, sig, base_pred):
+        if not centres or h is None or not sig > 0.0:
+            return base_pred
+        bw = max(h, bw_floor * sig, 1e-12)
+        w = 1.0 / len(centres)
+        out = Dist.combine([Dist([(w, mu, bw) for mu in centres]), base_pred], [1.0 - eps, eps])
+        return out.prune(20) if len(out) > 20 else out
+
+    def _leaf(r, state):
+        if state is None:
+            state = {"base": None, "buf": [], "h": None, "hc": None, "pending": None,
+                     "cen": None, "cenc": None, "g": [0.0, 0.0, 0.0], "gc": [0.0, 0.0, 0.0]}
+        buf = state["buf"]
+        if state["pending"] is not None and math.isfinite(r):
+            lp = []
+            for d in state["pending"]:
+                x = d.logpdf(r)
+                lp.append(20.0 if x > 20.0 else (-20.0 if not (x >= -20.0) else x))
+            _track(state, "g", lp[1] - lp[0])            # analogue pool over the plain leaf
+            _track(state, "gc", lp[1] - lp[2])           # analogue pool over the recent-residual pool
+        if math.isfinite(r):
+            for key, cen in (("h", state["cen"]), ("hc", state["cenc"])):
+                if cen:
+                    nn = min(abs(r - v) for v in cen)
+                    state[key] = nn if state[key] is None else state[key] + alpha * (nn - state[key])
+        buf.append(r if math.isfinite(r) else 0.0)
+        if len(buf) > window:
+            del buf[0]
+        bd, state["base"] = base(r, state["base"])
+        base_pred = bd[0]
+        sig = math.sqrt(max(state["base"].get("v", 0.0), 0.0))
+        state["cen"] = _neighbours(buf)
+        state["cenc"] = buf[-K:] if len(buf) >= m + K + 1 else None
+        alt = _mix(state["cen"], state["h"], sig, base_pred)
+        ctrl = _mix(state["cenc"], state["hc"], sig, base_pred) if control else base_pred
+        state["pending"] = [base_pred, alt, ctrl]
+        if _t(state, "g") > tgate and (not control or _t(state, "gc") > tgate):
+            return [alt], state
+        return [base_pred], state
+    return _leaf
+
+
+def _orbit_level_extras(kk, joint):
+    """Level-aware analogue candidates. joint=False: analog() on the running
+    level (integrate outermost), neighbours in LEVEL space. joint=True:
+    analog_lc, neighbours by recent changes and the level together."""
+    from skaters.conjugate import conjugate as C
+    from skaters.leaf import leaf as L
+    import pool_transforms as pt
+    if joint:
+        return [(C(L(k=kk), pt.analog_lc(m=m_, K=8, level_weight=w_), k=kk), 1)
+                for m_, w_ in ((0, 1.0), (1, 1.0), (3, 1.0), (3, 4.0))]
+    return [(C(C(L(k=kk), pt.analog(m=m_, K=8), k=kk), pt.integrate(), k=kk), 2) for m_ in (1, 3)]
+
+
+def _orbit_extras(kk):
+    from skaters.conjugate import conjugate as C
+    from skaters.leaf import leaf as L
+    import pool_transforms as pt
+    return [(C(L(k=kk), pt.analog(m=m_, K=K_), k=kk), 1) for m_, K_ in ((3, 8), (8, 8), (24, 4))]
+
+
 # ---- untested pool transforms (queue from the transform audit) ----
 # Each entry adds candidate chains to laplace's pool, everything else
 # identical, so laplace(+x) against laplace isolates the transform. Ranked by
@@ -3334,6 +3760,28 @@ def make_registry(h=1):
         "laplace":     lambda ch: laplace_dists(ch, h),
         "laplace(s52)": lambda ch: laplace_extra_periods_dists(ch, h, (52,)),   # + annual cycle on weekly data
         "laplace(s168)": lambda ch: laplace_extra_periods_dists(ch, h, (168,)),  # + weekly cycle on hourly data
+        # analogue ("orbit") mean candidates in the pool: nearest past windows in delay
+        # coordinates vote on the next value; no period supplied (2026-11-30)
+        "laplace(+orbit)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras),
+        "laplace(+orbit+ppl24)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875)),
+        # same-phase residual pool as the terminal leaf, SE-gated (2026-11-30)
+        "laplace(ppl24t2m800)":  lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875)),
+        "laplace(ppl24t15m400)": lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=1.5, dm_forget=0.9975)),
+        "laplace(ppl24t0)":      lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=-1e9)),  # ungated: the ceiling
+        # level-aware analogue candidates: level space alone, and changes + level jointly
+        "laplace(+orbitL)":  lambda ch: laplace_extra_periods_dists(ch, h, (), extra=lambda kk: _orbit_level_extras(kk, False)),
+        "laplace(+orbitLC)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=lambda kk: _orbit_level_extras(kk, True)),
+        # analogue pool leaf: neighbours by recent residual path, no period (2026-11-30)
+        "laplace(apl)":        lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: analog_pool_leaf(k=k)),
+        "laplace(apl8)":       lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: analog_pool_leaf(k=k, m=8)),
+        "laplace(+orbit+apl)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras, leaf=lambda k: analog_pool_leaf(k=k)),
+        # + off-phase control key: the gain must be specific to the phase
+        "laplace(ppl24c)":        lambda ch: laplace_leaf_dists(ch, h, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875, control=True)),
+        "laplace(+orbit+ppl24c)": lambda ch: laplace_extra_periods_dists(ch, h, (), extra=_orbit_extras, leaf=lambda k: gated_pool_leaf(k=k, period=24, tgate=2.0, dm_forget=0.99875, control=True)),
+        "HAR-qlike":       lambda ch: har_dists(ch, h, "qlike"),                 # #414: HAR scale, QLIKE fit
+        "HAR-mse":         lambda ch: har_dists(ch, h, "mse"),                   # #414: HAR scale, squared-error fit
+        "laplace(har)":    lambda ch: har_dists(ch, h, "qlike", inner="laplace"),  # laplace on the HAR-standardised series
+        "laplace(har-mse)": lambda ch: har_dists(ch, h, "mse", inner="laplace"),
         "laplace(ss24)":  lambda ch: laplace_seasonal_scale_dists(ch, h, 24),               # seasonal_scale outside laplace
         "laplace(+ss24)": lambda ch: laplace_seasonal_scale_dists(ch, h, 24, inside=True),  # seasonal_scale candidates in the pool
         "laplace(ss24c)": lambda ch: laplace_seasonal_scale_dists(ch, h, 24, center=True),  # phase mean removed too
@@ -3405,6 +3853,9 @@ def make_registry(h=1):
         # Tafsut (Huawei GTS + EURECOM, 2026-08), univariate base, tight and wide
         "Tafsut-base":       lambda ch: tafsut_dists(ch, h, "base"),
         "Tafsut-base(wide)": lambda ch: tafsut_dists(ch, h, "base", recon=_wide_recon()),
+        # ChakraTS-OS-10M (YHat Labs; PR #418 by the vendor): nine deciles tight, and all 21 native levels
+        "ChakraTS-OS-10M":      lambda ch: chakrats_dists(ch, h),
+        "ChakraTS-OS-10M(q21)": lambda ch: chakrats_dists(ch, h, "q21"),
         # Granite PatchTST-FM r2 (IBM): native 99 levels (fair arm) and nine deciles tight/wide
         "PatchTST-FM-r2(q99)": lambda ch: patchtstfm_dists(ch, h, "r2", "q99"),
         "PatchTST-FM-r2":      lambda ch: patchtstfm_dists(ch, h, "r2", "q9"),
@@ -3457,6 +3908,10 @@ def make_registry(h=1):
         # TimeH2O (#298): nine native deciles, tight and generous reconstructions
         "TimeH2O-v1":            lambda ch: timeh2o_dists(ch, h, "v1"),
         "TimeH2O-v1(wide)":      lambda ch: timeh2o_dists(ch, h, "v1", recon=_wide_recon()),
+        # fed the LEVEL, same change target (arm names cannot contain commas)
+        "TimeH2O-v1(levels)":      lambda ch: timeh2o_dists(ch, h, "v1", levels=True),
+        "TimeH2O-v1(levels+wide)": lambda ch: timeh2o_dists(ch, h, "v1", recon=_wide_recon(), levels=True),
+        "Chronos-2(levels)":       lambda ch: chronos2_dists(ch, h, levels=True),
         "TimeH2O-v1-tiny":       lambda ch: timeh2o_dists(ch, h, "v1-tiny"),
         "TimeH2O-v1-tiny(wide)": lambda ch: timeh2o_dists(ch, h, "v1-tiny", recon=_wide_recon()),
         # Kumo Tabular (#294): regressor on its native quantiles (21 and 99 levels),
@@ -3477,6 +3932,8 @@ def make_registry(h=1):
         "AutoETS":     lambda ch: statsforecast_dists(ch, h, "AutoETS"),
         "AutoTheta":   lambda ch: statsforecast_dists(ch, h, "AutoTheta"),
         "GARCH-t":     lambda ch: garch_t_dists(ch, h),
+        # smooth package (issue #411), refit every step like the statsforecast arms
+        **{f"smooth-{s}": (lambda s: lambda ch: smooth_dists(ch, h, s))(s) for s in SMOOTH_MODELS},
         "Chronos":     lambda ch: fs.chronos_dists(ch, h),
         "TimesFM":     lambda ch: fs.timesfm_dists(ch, h),
         "TimesFM3":    lambda ch: fs.timesfm3_dists(ch, h),

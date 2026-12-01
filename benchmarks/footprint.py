@@ -42,6 +42,7 @@ WEIGHT_EXT = (".safetensors", ".bin", ".pt", ".pth", ".ckpt")
 #   pkg:<venv>:<module>         the installed package directory, dependencies
 #                               not counted (arms that refit and carry no weights)
 MODEL_SIZES = [
+    ("ChakraTS-OS-10M", "chakrats", "hub:yhatlabs--ChakraTS-OS-10M"),
     ("Chronos-Bolt-small", "chronos", "hub:amazon--chronos-bolt-small"),
     ("Chronos-2", "chronos2", "hub:amazon--chronos-2"),
     ("ci-proto", "ciproto", "hub:ContinuousIntelligence--ci-proto:model.ckpt"),

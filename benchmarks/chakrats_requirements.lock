@@ -1,0 +1,30 @@
+# ChakraTS-OS-10M arm venv (.venv-chakrats, Python 3.12.13); foundationalprediction#16
+# yhatmodels 0.1.1 (code Apache-2.0; weights Chakra Non-Commercial Model License 1.0, accepted once with a yhatlabs.com account, YHAT_MODELS_TOKEN); weights yhatlabs/ChakraTS-OS-10M a3e12f05a8fbe937421dcd3979d1a0fc07d198b2; torch from the CPU index
+anyio==4.16.0
+click==8.5.1
+filelock==4.3.2
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.0
+httpcore2==2.17.0
+httpx2==2.17.0
+huggingface-hub==2.5.0
+idna==3.20
+jinja2==3.1.6
+markupsafe==3.0.4
+mpmath==1.3.0
+networkx==3.7
+numpy==2.5.5
+packaging==26.4
+pandas==3.1.2
+python-dateutil==4.0.0
+pyyaml==6.0.4
+safetensors==0.8.0
+setuptools==84.2.1
+sympy==1.14.0
+torch==2.15.0
+tqdm==4.70.1
+truststore==0.10.5
+typing-extensions==4.16.0
+tzdata==2026.6
+yhatmodels==0.1.1
