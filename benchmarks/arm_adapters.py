@@ -1799,59 +1799,96 @@ def tafsut_dists(ch, h=1, size="base", recon=None):
         print(f"  tafsut failed: {e}", flush=True); return None
 
 
-# ChakraTS-OS-10M (YHat Labs, 2026-11), 10.6M, Chakra Non-Commercial Model
-# License 1.0 (benchmark publication allowed, section 6; cite and name it
-# "ChakraTS-OS-10M", section 5.2). Card: GIFT-Eval CRPS 0.461, fev-bench 49.9;
-# pretrained on synthetic and real data, corpora not listed. The weights are
-# gated twice: early access on the Hub, then a one-time licence acceptance with
-# a yhatlabs.com account (token in ~/.cache/yhatmodels/token or
-# YHAT_MODELS_TOKEN). Both are the user's to do; a study job never opens a browser.
-CHAKRA_REVISION = "c60a45bd5981a81c6ec5ca8dd3558580445a2030"
-_chakra, _chakra_memo = {}, {}
+# ChakraTS-OS-10M (YHat Labs; weights on the Hub 2026-11-20, downloadable
+# without a Hugging Face login since 2026-11-26; fev-bench submission
+# autogluon/fev#219 merged 2026-11-23; foundationalprediction#16). 10.6M
+# parameters: a decoder-only transformer over patches of 16 steps (model card).
+# Native output: 21 quantile levels (0.01, 0.05, 0.10, ..., 0.95, 0.99) =
+# LEVELS21. Package yhatmodels 0.1.1 from PyPI (Apache-2.0,
+# github.com/yhatlabs/yhatmodels), pinned in benchmarks/chakrats_requirements.lock;
+# weights pinned to CHAKRATS_MODEL_REVISION. Licence: Chakra Non-Commercial
+# Model License 1.0 (research, evaluation and benchmarking; benchmark results
+# may be published without prior approval, Section 6; a benchmark or
+# leaderboard entry names the model "ChakraTS-OS" and cites its model card,
+# Section 5.2). The licence is accepted once with a yhatlabs.com account at
+# https://yhatlabs.com/models/license?license=chakra-nc-1.0&model=ChakraTS-OS-10M
+# before the first download; the token that page shows goes in
+# YHAT_MODELS_TOKEN. Training data per the model card: synthetic series and
+# public real-world time-series data.
+CHAKRATS_MODEL_ID = "yhatlabs/ChakraTS-OS-10M"
+CHAKRATS_MODEL_REVISION = "a3e12f05a8fbe937421dcd3979d1a0fc07d198b2"
 
+_chakrats = None
+def chakrats_quantiles_from_contexts(contexts, h=1):
+    """ChakraTS-OS-10M's native 21-level quantile forecast at horizon ``h``,
+    one row per context: shape ``(n, 21)`` at the levels in ``LEVELS21``.
 
-def chakra_quantiles_from_contexts(contexts, h=1):
-    """ChakraTS-OS-10M's native quantiles at horizon ``h``: ``(levels, array (n, q))``.
-
-    ``ChakraTS.forecast(values, h, quantiles="all")`` returns ``(n, h, Q)`` at
-    the model's own levels, under its default preset. One forward pass per
-    (series, horizon, window) is memoised so the tight and generous
-    reconstructions share it.
+    Each context row is forecast as its own univariate series: no covariates
+    and no cross-series grouping (``cross_series`` stays off), so rows never
+    read each other. Kept at the model's defaults: the "pro" preset (the
+    history is read at every patch size the model was trained on and the
+    forecasts averaged, for horizons up to 400) and sign-flip averaging
+    (``flip="all"``: the forecast of -x, negated, is averaged in). Switched off
+    because they alter a signed change series: the nonnegativity clip
+    (``clip``) and integer snapping (``snap``).
     """
-    os.environ.setdefault("YHATMODELS_NO_BROWSER", "1")
     from yhatmodels import ChakraTS
+
+    global _chakrats
+    if h < 1:
+        raise ValueError("h must be positive")
     values = np.ascontiguousarray(contexts, dtype=np.float32)
-    if values.ndim != 2 or not np.all(np.isfinite(values)):
-        raise ValueError("contexts must be a finite two-dimensional array")
-    key = (h, fs.TEST, hashlib.sha1(values.tobytes()).hexdigest())
-    if key in _chakra_memo:
-        return _chakra_memo[key]
-    if "m" not in _chakra:
-        _chakra["m"] = ChakraTS.from_pretrained("yhatlabs/ChakraTS-OS-10M", device=DEVICE, revision=CHAKRA_REVISION)
-    model = _chakra["m"]
-    levels = [float(x) for x in model.info["native_quantile_levels"]]
-    q = np.asarray(model.forecast(values, h, quantiles="all"), dtype=float)
-    if q.shape != (len(values), h, len(levels)):
-        raise ValueError(f"unexpected ChakraTS forecast shape {q.shape}")
-    q = q[:, h - 1, :]
-    if not np.all(np.isfinite(q)):
+    if values.ndim != 2 or values.shape[1] < 1:
+        raise ValueError("contexts must be a nonempty two-dimensional array")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("contexts contain nonfinite values")
+    if _chakrats is None:
+        model = ChakraTS.from_pretrained(CHAKRATS_MODEL_ID, device=DEVICE,
+                                         revision=CHAKRATS_MODEL_REVISION)
+        model.presets = {name: dict(settings, clip=False, snap=False)
+                         for name, settings in model.presets.items()}
+        _chakrats = model
+    model = _chakrats
+    levels = np.asarray(model.info["native_quantile_levels"], dtype=float)
+    if levels.shape != (21,) or not np.allclose(levels, LEVELS21):
+        raise ValueError(f"unexpected ChakraTS quantile levels: {levels.tolist()}")
+    batch = int(os.environ.get("CHAKRATS_BATCH", "256"))
+    rows = []
+    for i in range(0, len(values), batch):
+        q = np.asarray(model.forecast(values[i:i + batch], h, quantiles="all"), dtype=float)
+        if q.shape != (len(values[i:i + batch]), h, 21):
+            raise ValueError(f"unexpected ChakraTS forecast shape {q.shape}")
+        rows.append(q[:, h - 1, :])
+    quantiles = np.concatenate(rows, axis=0)
+    if quantiles.shape != (len(values), len(LEVELS21)):
+        raise ValueError(f"unexpected ChakraTS quantile shape: {quantiles.shape}")
+    if not np.all(np.isfinite(quantiles)):
         raise ValueError("ChakraTS produced nonfinite quantiles")
-    if np.any(np.diff(q, axis=1) < 0.0):
+    if np.any(np.diff(quantiles, axis=1) < 0.0):
         raise ValueError("ChakraTS produced crossing quantiles")
-    _chakra_memo.clear(); _chakra_memo[key] = (levels, q)
-    return levels, q
+    return quantiles
 
 
-def chakra_dists(ch, h=1, recon=None):
-    """ChakraTS quantiles as benchmark ``Dist`` objects: tight ``quantile_dist`` by
-    default, or ``recon`` (``_wide_recon()``) for the generous reconstruction."""
+def chakrats_dists(ch, h=1, levels="q9"):
+    """ChakraTS-OS-10M native quantiles reconstructed as benchmark ``Dist``
+    objects, as for Timestral: ``levels="q9"`` keeps the nine deciles and the
+    TiRex-2 reconstruction; ``"q21"`` feeds all 21 levels to the same
+    fixed-bandwidth reconstruction. Both arms share one forecast."""
     try:
         source = ch if h == 1 else ch[:len(ch) - (h - 1)]
-        levels, quantiles = chakra_quantiles_from_contexts(fs._ctx_batch(source), h=h)
-        rec = recon or fs.quantile_dist
-        return [rec(levels, row) for row in quantiles]
+        contexts = fs._ctx_batch(source)
+        quantiles = _memo_quantiles("chakrats", contexts, h,
+                                    lambda: chakrats_quantiles_from_contexts(contexts, h=h))
+        spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
+        if levels == "q9":
+            return [fixed_bandwidth_quantile_dist(
+                LEVELS9, row[_Q9_IN_21], spacing_multiplier=spacing
+            ) for row in quantiles]
+        return [fixed_bandwidth_quantile_dist(
+            LEVELS21, row, spacing_multiplier=spacing
+        ) for row in quantiles]
     except Exception as e:                                 # noqa: BLE001
-        print(f"  chakra failed: {e}", flush=True); return None
+        print(f"  chakrats failed: {e}", flush=True); return None
 
 
 # Granite PatchTST-FM r2 (IBM, 2026-08), ~385M, OpenMDW-1.0. GIFT-Eval CRPS 0.467,
@@ -3816,9 +3853,9 @@ def make_registry(h=1):
         # Tafsut (Huawei GTS + EURECOM, 2026-08), univariate base, tight and wide
         "Tafsut-base":       lambda ch: tafsut_dists(ch, h, "base"),
         "Tafsut-base(wide)": lambda ch: tafsut_dists(ch, h, "base", recon=_wide_recon()),
-        # ChakraTS-OS-10M (YHat Labs, 2026-11), native levels, tight and wide
-        "ChakraTS-OS-10M":       lambda ch: chakra_dists(ch, h),
-        "ChakraTS-OS-10M(wide)": lambda ch: chakra_dists(ch, h, recon=_wide_recon()),
+        # ChakraTS-OS-10M (YHat Labs; PR #418 by the vendor): nine deciles tight, and all 21 native levels
+        "ChakraTS-OS-10M":      lambda ch: chakrats_dists(ch, h),
+        "ChakraTS-OS-10M(q21)": lambda ch: chakrats_dists(ch, h, "q21"),
         # Granite PatchTST-FM r2 (IBM): native 99 levels (fair arm) and nine deciles tight/wide
         "PatchTST-FM-r2(q99)": lambda ch: patchtstfm_dists(ch, h, "r2", "q99"),
         "PatchTST-FM-r2":      lambda ch: patchtstfm_dists(ch, h, "r2", "q9"),
