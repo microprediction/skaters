@@ -33,6 +33,9 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import fred
+fred.load_env_keys(("YHAT_MODELS_TOKEN", "TABPFN_TOKEN"))   # gated arms: tokens from the gitignored .env
+
 import corpus
 import arm_adapters as aa
 from predictions import PredictionWriter

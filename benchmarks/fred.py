@@ -33,15 +33,37 @@ SERIES = {
 }
 
 
-def _api_key():
-    key = os.environ.get("FRED_API_KEY", "")
+def dotenv_value(name):
+    """A secret by name: the environment first, then NAME=value in a gitignored
+    skaters/.env, ./.env or ~/.env. Returns "" when it is nowhere."""
+    val = os.environ.get(name, "")
     for path in (os.path.join(_HERE, "..", ".env"),   # skaters/.env (gitignored)
                  "./.env", os.path.expanduser("~/.env")):
-        if not key and os.path.exists(path):
+        if not val and os.path.exists(path):
             for line in open(path):
-                if line.strip().startswith("FRED_API_KEY="):
-                    key = line.split("=", 1)[1].strip()
-    return key
+                line = line.strip()
+                if line.startswith("export "):
+                    line = line[len("export "):].lstrip()
+                if line.startswith(name + "="):
+                    val = line.split("=", 1)[1].strip().strip('"').strip("'")
+    return val
+
+
+def load_env_keys(names):
+    """Put each named secret found in a .env file into os.environ (never overriding
+    one already set), so child processes inherit it. Returns the names now set.
+    A shell `export` in one terminal does not reach the study jobs; the file does."""
+    have = []
+    for name in names:
+        val = dotenv_value(name)
+        if val:
+            os.environ.setdefault(name, val)
+            have.append(name)
+    return have
+
+
+def _api_key():
+    return dotenv_value("FRED_API_KEY")
 
 
 def _fetch(series_id, start="2005-01-01", retries=4):

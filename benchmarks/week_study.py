@@ -31,6 +31,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
+sys.path.insert(0, _HERE)
+import fred  # noqa: E402  (stdlib only)
+# Licence tokens for gated arms, from the gitignored .env when not already exported,
+# so the gates below see them and every job inherits them.
+fred.load_env_keys(("YHAT_MODELS_TOKEN", "TABPFN_TOKEN"))
 PREDS = os.path.join(_HERE, os.environ.get("WEEK_PREDS", "preds"))
 STOP = os.path.join(PREDS, "STOP")
 ARM_H = os.environ.get("WEEK_H", "1")   # forecast horizon k (1 = canonical study).
