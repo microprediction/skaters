@@ -17,13 +17,16 @@ phase_trend_anchor
 from __future__ import annotations
 import math
 
+from statistics import NormalDist
+
 import numpy as np
-from scipy.stats import norm
 
 import bench_core as bc
 from skaters.dist import Dist
 
 _TAUS = np.linspace(0.02, 0.98, 41)
+# The standard normal quantile from the standard library: no scipy for a normal distribution.
+_ppf = np.vectorize(NormalDist().inv_cdf, otypes=[float])
 
 
 def pm_leaf(k: int = 1, scale_alpha: float = 0.03):
@@ -51,9 +54,9 @@ def pm_leaf(k: int = 1, scale_alpha: float = 0.03):
         p_l = sig_l / (sig_l + sig_r)
         qs = np.where(
             _TAUS < p_l,
-            sig_l * norm.ppf(np.clip(_TAUS / (2 * p_l), 1e-9, 1 - 1e-9)),
-            sig_r * norm.ppf(np.clip((_TAUS - p_l) / (2 * (1 - p_l)) + 0.5,
-                                     1e-9, 1 - 1e-9)),
+            sig_l * _ppf(np.clip(_TAUS / (2 * p_l), 1e-9, 1 - 1e-9)),
+            sig_r * _ppf(np.clip((_TAUS - p_l) / (2 * (1 - p_l)) + 0.5,
+                                 1e-9, 1 - 1e-9)),
         )
         d = bc.grid_dist(_TAUS, qs) or Dist.gaussian(0.0, math.sqrt(lpm + upm))
         return [d] * k, state
