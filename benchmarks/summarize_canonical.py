@@ -24,8 +24,12 @@ Everything derives from the one store, cheap to re-run as rounds accrue.
 from __future__ import annotations
 import collections
 import csv
+import functools
 import glob
+import hashlib
+import json
 import os
+import re
 
 import numpy as np
 
@@ -36,6 +40,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 # CANON_SUFFIX names the output (e.g. "_h4") so it does not clobber the k=1 files.
 PREDS = os.environ.get("CANON_PREDS", os.path.join(_HERE, "preds"))
 SUFFIX = os.environ.get("CANON_SUFFIX", "")
+# CANON_OUT writes the tables somewhere other than this directory (the tests use it).
+OUT = os.environ.get("CANON_OUT", _HERE)
 # CANON_BASELINE pairs every model against another arm instead (e.g. cps for the
 # #250 cpsz-vs-cps gap, lap_grid for the matched conformalization pair). The
 # output files carry the baseline name so they never overwrite the laplace ones.
@@ -94,21 +100,29 @@ class _Rows:
 
 
 def load_all():
-    """{(study, series, method): cell} across all shard files, rows kept in file
+    """The whole store in memory (CANON_LOADER=full or csv)."""
+    return load_files(sorted(glob.glob(os.path.join(PREDS, "*__*.csv"))))
+
+
+def load_files(paths, first=None):
+    """{(study, series, method): cell} across the given shard files, rows kept in file
     (step) order so per-series arrays align across methods. A (study, series,
     method, step) scored twice counts once, the first occurrence in sorted file
     order. CANON_LOADER=csv selects the original row-by-row loader, which gives
-    the same store and is kept to check this one against."""
+    the same store and is kept to check this one against. `first`, if given, is
+    filled with the index in `paths` of the file each cell first appears in."""
+    if first is None:
+        first = {}
     if os.environ.get("CANON_LOADER", "") == "csv":
-        return _load_all_csv()
+        return _load_all_csv(paths, first)
     try:
         import pandas as pd
     except ImportError:
-        return _load_all_csv()
+        return _load_all_csv(paths, first)
     _Rows._IX = {c: i for i, c in enumerate(_COLS)}
     keys = ("study", "series", "method")
     chunks, seen, step_code = {}, {}, {}      # seen[k]: the cell's step codes as bytes (128 bytes for 64 steps)
-    for path in sorted(glob.glob(os.path.join(PREDS, "*__*.csv"))):
+    for fi, path in enumerate(paths):
         try:
             df = pd.read_csv(path, dtype=str, keep_default_na=False, na_filter=False,
                              usecols=lambda c: c in keys or c == "step" or c in _COLS)
@@ -136,6 +150,7 @@ def load_all():
             k = (st[a], se[a], me[a])
             c = code[a:b]
             if k not in seen and len(set(c.tolist())) == b - a:
+                first.setdefault(k, fi)
                 seen[k] = c.tobytes()
                 chunks[k] = [num[a:b].copy()]
                 continue
@@ -147,6 +162,7 @@ def load_all():
                     keep.append(a + j)
                     new.append(s)
             if keep:
+                first.setdefault(k, fi)
                 seen[k] = seen.get(k, b"") + np.asarray(new, dtype=np.uint32).tobytes()
                 chunks.setdefault(k, []).append(num[keep])
     del seen
@@ -157,15 +173,16 @@ def load_all():
     return store
 
 
-def _load_all_csv():
+def _load_all_csv(paths, first):
     """The original loader: one Python float per value. Correct, and far too large
-    for the full store; kept as the reference for load_all()."""
+    for the full store; kept as the reference for load_files()."""
     store = collections.defaultdict(lambda: {c: [] for c in _COLS})
     seen_steps = set()      # a (study, series, method, step) scored twice counts once
-    for path in sorted(glob.glob(os.path.join(PREDS, "*__*.csv"))):
+    for fi, path in enumerate(paths):
         with open(path) as fh:
             for r in csv.DictReader(fh):
                 k = (r["study"], r["series"], r["method"])
+                first.setdefault(k, fi)
                 sk = k + (r.get("step", ""),)
                 if sk in seen_steps:
                     continue
@@ -186,7 +203,7 @@ def _series_mean(a, floor=None):
     return float(np.nanmean(a)) if np.isfinite(a).any() else np.nan
 
 
-def main():
+def main_full():
     store = load_all()
     if MIN_DISTINCT > 0 and store:
         dropped = drop_dead_series(store)
@@ -199,7 +216,7 @@ def main():
     methods = sorted({m for (_, _, m) in store})
 
     # ---- paired, scale-free comparison of each model vs laplace ----
-    ps_fh = open(os.path.join(_HERE, f"canonical_per_series{SUFFIX}.csv"), "w", newline="") if PER_SERIES else None
+    ps_fh = open(os.path.join(OUT, f"canonical_per_series{SUFFIX}.csv"), "w", newline="") if PER_SERIES else None
     ps = csv.writer(ps_fh) if ps_fh else None
     if ps:
         ps.writerow(["study", "series", "model", "verdict", "dLL", "crps_ratio", "in90", "n_steps"])
@@ -209,7 +226,7 @@ def main():
         ok = np.isfinite(y) & np.isfinite(lo) & np.isfinite(hi)
         return int(np.sum((y >= lo) & (y <= hi) & ok)), int(np.sum(ok))
 
-    with open(os.path.join(_HERE, f"canonical_summary_vs_laplace{SUFFIX}.csv"), "w", newline="") as fh:
+    with open(os.path.join(OUT, f"canonical_summary_vs_laplace{SUFFIX}.csv"), "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["study", "model", "n_series", "win", "draw", "loss",
                     "med_dLL", "q25_dLL", "q75_dLL", "med_crps_ratio"])
@@ -256,7 +273,7 @@ def main():
                             f"{np.nanmedian(ratios):.4f}" if ratios else ""])
 
     if PAIRS:
-        with open(os.path.join(_HERE, f"canonical_pairs{SUFFIX}.csv"), "w", newline="") as pf:
+        with open(os.path.join(OUT, f"canonical_pairs{SUFFIX}.csv"), "w", newline="") as pf:
             pw = csv.writer(pf)
             pw.writerow(["study", "series", "a", "b", "verdict", "dLL", "crps_ratio"])
             for study in studies:
@@ -287,7 +304,7 @@ def main():
         ps_fh.close()
 
     # ---- calibration: interval coverage from the stored quantiles ----
-    with open(os.path.join(_HERE, f"canonical_summary_coverage{SUFFIX}.csv"), "w", newline="") as fh:
+    with open(os.path.join(OUT, f"canonical_summary_coverage{SUFFIX}.csv"), "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["study", "method", "n_steps", "cov_central90", "cal_median"])
         cells = {}                      # (study, method) -> [d, ...], one pass over the store
@@ -318,7 +335,7 @@ def main():
     cross = os.environ.get("CANON_CROSS", "")
     if cross:
         null_st, real_st = cross.split("=")
-        with open(os.path.join(_HERE, f"canonical_summary_cross{SUFFIX}.csv"), "w", newline="") as fh:
+        with open(os.path.join(OUT, f"canonical_summary_cross{SUFFIX}.csv"), "w", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(["null_study", "real_study", "model", "n_series",
                         "med_ddLL", "q25_ddLL", "q75_ddLL"])
@@ -344,6 +361,389 @@ def main():
 
     print(f"[summarize] {len(store)} (study,series,method) cells; "
           f"studies={studies}; methods={methods}", flush=True)
+
+
+# ---------------------------------------------------------------------------
+# Incremental mode, the default. The store is never held in memory. Files are
+# grouped into units (the shards of one arm on one corpus); each unit is parsed
+# on its own and reduced to a small cache: per cell the log scores, the mean
+# scores, the coverage counts and the number of distinct outcomes. A unit is
+# parsed again only when the size or modification time of one of its files
+# changes. The tables are then assembled from the caches, and the
+# CANON_MIN_DISTINCT rule is applied there, to every output including the
+# pairs file. CANON_LOADER=full runs the original whole-store path, which
+# writes the same bytes and is kept to check this one against.
+CACHE = os.environ.get("CANON_CACHE", os.path.join(PREDS, "_summary_cache"))
+JOBS = int(os.environ.get("CANON_JOBS", "4"))
+_CACHE_VERSION = 1
+_V = {"A": 1, "B": -1}
+_VERDICT = {1: "W", -1: "L", 0: "D"}
+
+
+def _unit_name(path):
+    return re.sub(r"\.s\d+$", "", os.path.basename(path)[:-4])
+
+
+def _sig(paths):
+    rows = []
+    for p in paths:
+        st = os.stat(p)
+        rows.append([os.path.basename(p), st.st_size, st.st_mtime_ns])
+    return json.dumps([_CACHE_VERSION, rows])
+
+
+def _cache_file(layer, name):
+    return os.path.join(CACHE, layer, hashlib.sha1(name.encode()).hexdigest()[:20] + ".npz")
+
+
+def _cached_sig(path):
+    try:
+        with np.load(path) as z:
+            return str(z["sig"])
+    except Exception:
+        return None
+
+
+def _save(path, **arrays):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path[:-4] + f".{os.getpid()}.tmp.npz"
+    np.savez(tmp, **arrays)
+    os.replace(tmp, path)
+
+
+def _build_cells(job):
+    """Parse one unit's files and cache what the tables need from each cell."""
+    name, paths = job
+    sig = _sig(paths)       # read before the files: one that grows meanwhile is stale next run
+    out = _cache_file("cells", name)
+    if _cached_sig(out) == sig:
+        return name
+    first = {}
+    store = load_files(paths, first)
+    keys = list(store)
+    n = np.zeros(len(keys), np.int64)
+    stats = np.zeros((len(keys), 6), np.int64)
+    means = np.full((len(keys), 2), np.nan)
+    lls = []
+    for i, k in enumerate(keys):
+        d = store[k]
+        y, lo, md, hi = (np.asarray(d[c], float) for c in ("y", "q05", "q50", "q95"))
+        ll = np.array(d["logpdf"], float)
+        ok3 = np.isfinite(y) & np.isfinite(lo) & np.isfinite(hi)
+        ok4 = ok3 & np.isfinite(md)
+        inside = (y >= lo) & (y <= hi)
+        stats[i] = (np.sum(inside & ok3), np.sum(ok3), np.sum(inside & ok4), np.sum(ok4),
+                    np.sum((y <= md) & ok4), len(np.unique(y[np.isfinite(y)])))
+        means[i] = (_series_mean(d["logpdf"], -20.0), _series_mean(d["crps"]))
+        n[i] = len(ll)
+        lls.append(ll)
+    _save(out, sig=np.array(sig), name=np.array(name),
+          study=np.array([k[0] for k in keys], dtype=str),
+          series=np.array([k[1] for k in keys], dtype=str),
+          method=np.array([k[2] for k in keys], dtype=str),
+          n=n, stats=stats, means=means,
+          first=np.array([first[k] for k in keys], dtype=np.int64),
+          ll=np.concatenate(lls) if lls else np.zeros(0))
+    return name
+
+
+class _Unit:
+    """A unit's cache. stats columns: central-90 hits and steps as the per-series
+    file counts them, the same two and the count at or below the median as the
+    coverage table counts them, and the number of distinct outcomes. means
+    columns: floored mean log score, mean CRPS."""
+
+    def __init__(self, name, light=False):
+        with np.load(_cache_file("cells", name)) as z:
+            self.sig = str(z["sig"])
+            self.study, self.series, self.method = z["study"], z["series"], z["method"]
+            self.n, self.stats, self.means, self.first = z["n"], z["stats"], z["means"], z["first"]
+            self.ll = None if light else z["ll"]
+        self.name = name
+        self.off = np.concatenate([[0], np.cumsum(self.n)])
+        self.files = [r[0] for r in json.loads(self.sig)[1]]
+
+    def cell(self, i):
+        return self.ll[self.off[i]:self.off[i + 1]]
+
+    def where(self, study, method):
+        return np.flatnonzero((self.study == study) & (self.method == method))
+
+
+@functools.lru_cache(maxsize=48)
+def _unit(name):
+    return _Unit(name)
+
+
+def _build_verdicts(job):
+    """Per cell of one unit, the Diebold-Mariano verdict against the baseline cell
+    of the same series (2 where there is none, or the step counts differ)."""
+    name, base_units, sig = job
+    u = _unit(name)
+    base = {}
+    for b in base_units:
+        bu = _unit(b)
+        st, se = bu.study.tolist(), bu.series.tolist()
+        for i in np.flatnonzero(bu.method == BASELINE).tolist():
+            base[(st[i], se[i])] = (bu, i)
+    v = np.full(len(u.n), 2, np.int8)
+    st, se, me = u.study.tolist(), u.series.tolist(), u.method.tolist()
+    for i in range(len(v)):
+        hit = None if me[i] == BASELINE else base.get((st[i], se[i]))
+        if hit is None or hit[0].n[hit[1]] != u.n[i]:
+            continue
+        verdict, *_ = P.dm_contest(u.cell(i), hit[0].cell(hit[1]))
+        v[i] = _V.get(verdict, 0)
+    _save(_cache_file("verdicts", f"{name}|{BASELINE}"), sig=np.array(sig), verdict=v)
+    return name
+
+
+def _build_pair(job):
+    """Verdicts of model a against model b on one study, over the series both
+    scored with equal step counts. Dead series are removed when it is written."""
+    study, a, b, ua_name, ub_name, sig = job
+    ua, ub = _unit(ua_name), _unit(ub_name)
+    wa, wb = ua.where(study, a), ub.where(study, b)
+    ia = dict(zip(ua.series[wa].tolist(), wa.tolist()))
+    ib = dict(zip(ub.series[wb].tolist(), wb.tolist()))
+    ser = sorted(s for s in ia.keys() & ib.keys() if ua.n[ia[s]] == ub.n[ib[s]])
+    v = np.zeros(len(ser), np.int8)
+    for j, s in enumerate(ser):
+        verdict, *_ = P.dm_contest(ua.cell(ia[s]), ub.cell(ib[s]))
+        v[j] = _V.get(verdict, 0)
+    _save(_cache_file("pairs", f"{study}|{a}|{b}"), sig=np.array(sig),
+          series=np.array(ser, dtype=str), verdict=v,
+          ia=np.array([ia[s] for s in ser], dtype=np.int64),
+          ib=np.array([ib[s] for s in ser], dtype=np.int64))
+    return study, a, b
+
+
+def _run(fn, jobs, what):
+    """Run the stale jobs, in CANON_JOBS processes when there are enough of them."""
+    if not jobs:
+        return
+    print(f"[summarize] {what}: {len(jobs)} to build", flush=True)
+    if JOBS <= 1 or len(jobs) < 4:
+        for j in jobs:
+            fn(j)
+        return
+    import multiprocessing
+    with multiprocessing.Pool(JOBS) as pool:
+        for _ in pool.imap_unordered(fn, jobs, chunksize=1):
+            pass
+
+
+def _ratio(cm, cb):
+    return cm / cb if (cb and np.isfinite(cb) and cb > 0 and np.isfinite(cm)) else None
+
+
+def main():
+    if os.environ.get("CANON_LOADER", "") in ("full", "csv"):
+        return main_full()
+    paths = sorted(glob.glob(os.path.join(PREDS, "*__*.csv")))
+    if not paths:
+        print("[summarize] no per-step data yet under preds/", flush=True)
+        return
+    rank = {os.path.basename(p): i for i, p in enumerate(paths)}
+    units = {}
+    for p in paths:
+        units.setdefault(_unit_name(p), []).append(p)
+
+    def stale(us):
+        return [(nm, ps) for nm, ps in us.items() if _cached_sig(_cache_file("cells", nm)) != _sig(ps)]
+
+    _run(_build_cells, stale(units), "units")
+
+    # A (study, method) must live in one unit, or duplicate steps could not be
+    # resolved in file order. Units that share one are parsed again as one.
+    owner, parent = {}, {nm: nm for nm in units}
+
+    def find(x):
+        while parent[x] != x:
+            x = parent[x]
+        return x
+
+    for nm in units:
+        u = _Unit(nm, light=True)
+        for k in set(zip(u.study.tolist(), u.method.tolist())):
+            o = owner.setdefault(k, nm)
+            if o != nm and find(o) != find(nm):
+                parent[find(nm)] = find(o)
+    comps = collections.defaultdict(list)
+    for nm in units:
+        comps[find(nm)].append(nm)
+    merged = {}
+    for members in comps.values():
+        if len(members) > 1:
+            merged["merged:" + "+".join(sorted(members))] = sorted(p for m_ in members for p in units.pop(m_))
+    if merged:
+        print(f"[summarize] {len(merged)} merged units (arms sharing a method): {sorted(merged)}", flush=True)
+        _run(_build_cells, stale(merged), "merged units")
+        units.update(merged)
+
+    # one light pass: where each (study, method) lives, the baseline cells, and
+    # the number of distinct outcomes of each series
+    groups, sigs, ndist, binfo = {}, {}, {}, collections.defaultdict(dict)
+    for nm in units:
+        u = _Unit(nm, light=True)
+        sigs[nm] = u.sig
+        st, se, me = u.study.tolist(), u.series.tolist(), u.method.tolist()
+        nd = u.stats[:, 5].tolist()
+        for i in range(len(st)):
+            groups[(st[i], me[i])] = nm
+            k = (st[i], se[i])
+            if nd[i] > ndist.get(k, -1):
+                ndist[k] = nd[i]
+            if me[i] == BASELINE:
+                binfo[st[i]][se[i]] = (int(u.n[i]), float(u.means[i, 0]), float(u.means[i, 1]))
+    dead = {k for k, v in ndist.items() if v < MIN_DISTINCT} if MIN_DISTINCT > 0 else set()
+    if MIN_DISTINCT > 0:
+        dropped = collections.Counter(study for study, _ in dead)
+        print(f"[summarize] CANON_MIN_DISTINCT={MIN_DISTINCT}: dropped series with fewer distinct outcomes: "
+              f"{dict(sorted(dropped.items()))}", flush=True)
+    by_study, in_unit = collections.defaultdict(list), collections.defaultdict(set)
+    for (st, m), nm in groups.items():
+        by_study[st].append(m)
+        if m != BASELINE:
+            in_unit[nm].add(st)
+
+    vjobs = []
+    for nm in units:
+        bu = sorted({groups[(st, BASELINE)] for st in in_unit[nm] if (st, BASELINE) in groups})
+        if bu:
+            sig = json.dumps([_CACHE_VERSION, BASELINE, sigs[nm], [sigs[b] for b in bu]])
+            if _cached_sig(_cache_file("verdicts", f"{nm}|{BASELINE}")) != sig:
+                vjobs.append((nm, bu, sig))
+    _run(_build_verdicts, vjobs, f"verdicts vs {BASELINE}")
+
+    @functools.lru_cache(maxsize=48)
+    def verdicts(nm):
+        with np.load(_cache_file("verdicts", f"{nm}|{BASELINE}")) as z:
+            return z["verdict"]
+
+    def live_cells(study, m):
+        u = _unit(groups[(study, m)])
+        idx = u.where(study, m)
+        return u, [(s, i) for s, i in zip(u.series[idx].tolist(), idx.tolist()) if (study, s) not in dead]
+
+    # ---- paired comparison of each model vs the baseline, and coverage ----
+    ps_fh = open(os.path.join(OUT, f"canonical_per_series{SUFFIX}.csv"), "w", newline="") if PER_SERIES else None
+    ps = csv.writer(ps_fh) if ps_fh else None
+    if ps:
+        ps.writerow(["study", "series", "model", "verdict", "dLL", "crps_ratio", "in90", "n_steps"])
+    cov_rows, base_rows, n_cells = [], [], 0
+    live_studies, live_methods = set(), set()
+    with open(os.path.join(OUT, f"canonical_summary_vs_laplace{SUFFIX}.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["study", "model", "n_series", "win", "draw", "loss",
+                    "med_dLL", "q25_dLL", "q75_dLL", "med_crps_ratio"])
+        for study in sorted(by_study):
+            b = binfo.get(study, {})
+            for m in sorted(by_study[study]):
+                u, live = live_cells(study, m)
+                if not live:
+                    continue
+                n_cells += len(live)
+                live_studies.add(study)
+                live_methods.add(m)
+                tot = u.stats[[i for _, i in live]].sum(axis=0).tolist()
+                if tot[3]:
+                    cov_rows.append([study, m, tot[3], f"{tot[2] / tot[3]:.4f}", f"{tot[4] / tot[3]:.4f}"])
+                if m == BASELINE:
+                    for s, i in live:
+                        base_rows.append((rank[u.files[u.first[i]]], i, study, s,
+                                          int(u.stats[i, 0]), int(u.stats[i, 1])))
+                    continue
+                common = sorted((s, i) for s, i in live if s in b and b[s][0] == u.n[i])
+                if not common:
+                    continue
+                ver = verdicts(u.name)
+                rec = {1: 0, 0: 0, -1: 0}
+                dlls, ratios = [], []
+                for s, i in common:
+                    v = int(ver[i])
+                    rec[v] += 1
+                    dll = float(u.means[i, 0]) - b[s][1]
+                    dlls.append(dll)
+                    ratio = _ratio(float(u.means[i, 1]), b[s][2])
+                    if ratio is not None:
+                        ratios.append(ratio)
+                    if ps and (not PER_SERIES_MODELS or m in PER_SERIES_MODELS):
+                        ps.writerow([study, s, m, _VERDICT[v], f"{dll:.4f}",
+                                     "" if ratio is None else f"{ratio:.4f}",
+                                     int(u.stats[i, 0]), int(u.stats[i, 1])])
+                dlls = np.asarray(dlls, float)
+                w.writerow([study, m, len(common), rec[1], rec[0], rec[-1],
+                            f"{np.nanmedian(dlls):.4f}",
+                            f"{np.nanpercentile(dlls, 25):.4f}",
+                            f"{np.nanpercentile(dlls, 75):.4f}",
+                            f"{np.nanmedian(ratios):.4f}" if ratios else ""])
+    if ps:
+        # the baseline's own coverage per series, in store order
+        for _, _, st, s, h, n in sorted(base_rows):
+            ps.writerow([st, s, BASELINE, "base", "0", "1", h, n])
+        ps_fh.close()
+    with open(os.path.join(OUT, f"canonical_summary_coverage{SUFFIX}.csv"), "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["study", "method", "n_steps", "cov_central90", "cal_median"])
+        w.writerows(cov_rows)
+
+    if PAIRS:
+        todo = [(study, a, bm) for study in sorted(live_studies)
+                for i, a in enumerate(PAIRS) for bm in PAIRS[i + 1:]
+                if (study, a) in groups and (study, bm) in groups]
+        psig = {t: json.dumps([_CACHE_VERSION, sigs[groups[(t[0], t[1])]], sigs[groups[(t[0], t[2])]]]) for t in todo}
+        _run(_build_pair, [(st, a, bm, groups[(st, a)], groups[(st, bm)], psig[(st, a, bm)])
+                           for (st, a, bm) in todo
+                           if _cached_sig(_cache_file("pairs", f"{st}|{a}|{bm}")) != psig[(st, a, bm)]], "pairs")
+        with open(os.path.join(OUT, f"canonical_pairs{SUFFIX}.csv"), "w", newline="") as pf:
+            pw = csv.writer(pf)
+            pw.writerow(["study", "series", "a", "b", "verdict", "dLL", "crps_ratio"])
+            for (study, a, bm) in todo:
+                ua, ub = _unit(groups[(study, a)]), _unit(groups[(study, bm)])
+                with np.load(_cache_file("pairs", f"{study}|{a}|{bm}")) as z:
+                    ser, ver, ia, ib = z["series"].tolist(), z["verdict"].tolist(), z["ia"].tolist(), z["ib"].tolist()
+                for s, v, i, j in zip(ser, ver, ia, ib):
+                    if (study, s) in dead:
+                        continue
+                    dll = float(ua.means[i, 0]) - float(ub.means[j, 0])
+                    r = _ratio(float(ua.means[i, 1]), float(ub.means[j, 1]))
+                    pw.writerow([study, s, a, bm, _VERDICT[v], f"{dll:.4f}", "" if r is None else f"{r:.4f}"])
+        print(f"[summarize] pairs over {len(PAIRS)} models written", flush=True)
+
+    # ---- real minus null, paired per series (see main_full) ----
+    cross = os.environ.get("CANON_CROSS", "")
+    if cross:
+        null_st, real_st = cross.split("=")
+        ll = {}
+        for st in (null_st, real_st):
+            for m in by_study.get(st, []):
+                u, live = live_cells(st, m)
+                for s, i in live:
+                    ll[(st, s, m)] = float(u.means[i, 0])
+        with open(os.path.join(OUT, f"canonical_summary_cross{SUFFIX}.csv"), "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["null_study", "real_study", "model", "n_series",
+                        "med_ddLL", "q25_ddLL", "q75_ddLL"])
+            for m in sorted(live_methods):
+                if m == BASELINE:
+                    continue
+                dd = []
+                for (st, s, mm) in ll:
+                    if st != null_st or mm != m or (st, s, BASELINE) not in ll:
+                        continue
+                    sid = s.split(":", 1)[1]
+                    if (real_st, sid, m) not in ll or (real_st, sid, BASELINE) not in ll:
+                        continue
+                    dd.append((ll[(real_st, sid, m)] - ll[(real_st, sid, BASELINE)])
+                              - (ll[(st, s, m)] - ll[(st, s, BASELINE)]))
+                if dd:
+                    dd = np.asarray(dd, float)
+                    w.writerow([null_st, real_st, m, len(dd), f"{np.nanmedian(dd):.4f}",
+                                f"{np.nanpercentile(dd, 25):.4f}", f"{np.nanpercentile(dd, 75):.4f}"])
+
+    print(f"[summarize] {n_cells} (study,series,method) cells; "
+          f"studies={sorted(live_studies)}; methods={sorted(live_methods)}", flush=True)
 
 
 if __name__ == "__main__":
