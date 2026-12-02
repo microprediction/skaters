@@ -78,9 +78,88 @@ def drop_dead_series(store):
     return dict(out)
 
 
+class _Rows:
+    """One (study, series, method) cell: a float array with a column per name in
+    _COLS, read as d["logpdf"]. One object and one array per cell keeps the whole
+    store near 50 bytes a row; a dict of Python lists took about ten times that
+    and pushed a 43 GB store past 200 GB of memory."""
+    __slots__ = ("a",)
+    _IX = None
+
+    def __init__(self, a):
+        self.a = a
+
+    def __getitem__(self, c):
+        return self.a[:, _Rows._IX[c]]
+
+
 def load_all():
-    """{(study, series, method): {col: arr}} across all shard files, rows kept in
-    file (step) order so per-series arrays align across methods."""
+    """{(study, series, method): cell} across all shard files, rows kept in file
+    (step) order so per-series arrays align across methods. A (study, series,
+    method, step) scored twice counts once, the first occurrence in sorted file
+    order. CANON_LOADER=csv selects the original row-by-row loader, which gives
+    the same store and is kept to check this one against."""
+    if os.environ.get("CANON_LOADER", "") == "csv":
+        return _load_all_csv()
+    try:
+        import pandas as pd
+    except ImportError:
+        return _load_all_csv()
+    _Rows._IX = {c: i for i, c in enumerate(_COLS)}
+    keys = ("study", "series", "method")
+    chunks, seen, step_code = {}, {}, {}      # seen[k]: the cell's step codes as bytes (128 bytes for 64 steps)
+    for path in sorted(glob.glob(os.path.join(PREDS, "*__*.csv"))):
+        try:
+            df = pd.read_csv(path, dtype=str, keep_default_na=False, na_filter=False,
+                             usecols=lambda c: c in keys or c == "step" or c in _COLS)
+        except pd.errors.EmptyDataError:
+            continue
+        if not len(df):
+            continue
+        num = np.full((len(df), len(_COLS)), np.nan)
+        for i, c in enumerate(_COLS):
+            if c in df.columns:
+                col = df[c].to_numpy()
+                # "" and "nan" are missing, anything else is float(v), as in the csv loader
+                num[:, i] = pd.to_numeric(pd.Series(col).where((col != "") & (col != "nan")), errors="raise").to_numpy(float)
+        st, se, me = (df[k].to_numpy() for k in keys)
+        if "step" in df.columns:
+            local, uniq = pd.factorize(df["step"].to_numpy())
+        else:
+            local, uniq = np.zeros(len(df), dtype=np.int64), np.array([""], dtype=object)
+        code = np.array([step_code.setdefault(u, len(step_code)) for u in uniq], dtype=np.uint32)[local]
+        del df
+        brk = np.flatnonzero((st[1:] != st[:-1]) | (se[1:] != se[:-1]) | (me[1:] != me[:-1])) + 1
+        starts = np.concatenate([[0], brk])
+        ends = np.concatenate([brk, [len(st)]])
+        for a, b in zip(starts.tolist(), ends.tolist()):
+            k = (st[a], se[a], me[a])
+            c = code[a:b]
+            if k not in seen and len(set(c.tolist())) == b - a:
+                seen[k] = c.tobytes()
+                chunks[k] = [num[a:b].copy()]
+                continue
+            had = set(np.frombuffer(seen[k], dtype=np.uint32).tolist()) if k in seen else set()
+            keep, new = [], []
+            for j, s in enumerate(c.tolist()):
+                if s not in had:
+                    had.add(s)
+                    keep.append(a + j)
+                    new.append(s)
+            if keep:
+                seen[k] = seen.get(k, b"") + np.asarray(new, dtype=np.uint32).tobytes()
+                chunks.setdefault(k, []).append(num[keep])
+    del seen
+    store = {}
+    for k in list(chunks):                    # first-seen order, as the csv loader's dict has
+        v = chunks.pop(k)
+        store[k] = _Rows(v[0] if len(v) == 1 else np.concatenate(v))
+    return store
+
+
+def _load_all_csv():
+    """The original loader: one Python float per value. Correct, and far too large
+    for the full store; kept as the reference for load_all()."""
     store = collections.defaultdict(lambda: {c: [] for c in _COLS})
     seen_steps = set()      # a (study, series, method, step) scored twice counts once
     for path in sorted(glob.glob(os.path.join(PREDS, "*__*.csv"))):
