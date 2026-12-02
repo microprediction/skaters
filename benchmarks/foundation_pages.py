@@ -594,6 +594,22 @@ MODELS = {
                     links=[("Model card", "https://huggingface.co/bytedance-research/Timer-S1")],
                     arch="Mixture-of-experts decoder, nine native deciles.",
                     variants=[("Timer-S1(wide)", "wide")]),
+    "chakrats": dict(name="ChakraTS-OS", key="ChakraTS-OS-10M(q21)", tight_key="ChakraTS-OS-10M",
+                     recon="native21", vendor="YHat Labs", version="10M (10.6M parameters)",
+                     license="Chakra Non-Commercial 1.0", arms=False,
+                     blurb="ChakraTS-OS (YHat Labs, November 2026) is a 10.6M-parameter decoder-only "
+                           "transformer over patches of 16 steps, emitting 21 quantile levels.",
+                     note="Run zero-shot on CPU with a fixed 128-length context from the yhatmodels 0.1.1 "
+                          "package at pinned weights revision a3e12f0, with the vendor's defaults (the "
+                          "multi-patch \"pro\" preset and sign-flip averaging). The nonnegativity clip and "
+                          "integer snapping are off, because they would alter a signed change series. "
+                          "The adapter came from YHat Labs (skaters PR #418). Training data per the model "
+                          "card: synthetic series and public real-world time series.",
+                     links=[("Model card", "https://huggingface.co/yhatlabs/ChakraTS-OS-10M"),
+                            ("Package", "https://github.com/yhatlabs/yhatmodels")],
+                     arch="Decoder-only transformer over 16-step patches, 21 native quantile levels.",
+                     variants=[("ChakraTS-OS-10M(q21)", "21 native levels"),
+                               ("ChakraTS-OS-10M", "nine deciles, tight")]),
 }
 
 # NAV comes from docs/sweep_nav.py, the single source of truth. This file used
