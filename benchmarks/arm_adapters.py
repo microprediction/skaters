@@ -1958,6 +1958,66 @@ def exaone_dists(ch, h=1, levels="q9"):
         print(f"  exaone failed: {e}", flush=True); return None
 
 
+# Cisco Time Series Model 1.5 (Cisco / Splunk, 2026-11-24), 254M, a multi-
+# resolution decoder in the TimesFM line; Apache-2.0, not gated. Package
+# cisco-tsm 1.0.4 from PyPI (benchmarks/cisco_requirements.lock); weights
+# pinned to CISCO_REVISION and loaded from that snapshot (load_model itself
+# takes no revision). Native output: 15 quantile levels (CISCO_LEVELS). Kept at
+# the vendor's defaults: flip-equivariance averaging on, no calendar features
+# (the store carries no timestamps). Switched off because they alter a signed
+# change series: the package clips a forecast at zero when every observed value
+# is nonnegative and rounds it when every observed value is an integer. It
+# decides both per series in postprocessing.gates, with no option to turn them
+# off, so the adapter replaces gates with one that answers (False, False).
+CISCO_REPO = "cisco-ai/cisco-time-series-model-1.5"
+CISCO_REVISION = "89bba9c646e2408c6872b4ccb84ae8729a89d051"
+CISCO_LEVELS = [0.01, 0.05, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 0.95, 0.99]
+_cisco = None
+
+
+def cisco_quantiles_from_contexts(contexts, h=1):
+    """CTSM 1.5's native 15-level quantile forecast at horizon ``h``, one row per
+    context: shape ``(n, 15)`` at CISCO_LEVELS. Each row is its own series."""
+    global _cisco
+    values = np.ascontiguousarray(contexts, dtype=np.float32)
+    if values.ndim != 2 or values.shape[1] < 1:
+        raise ValueError("contexts must be a nonempty two-dimensional array")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("contexts contain nonfinite values")
+    if _cisco is None:
+        from huggingface_hub import hf_hub_download
+        from ctsm_1p5.modeling import load_model, postprocessing, constants
+        if [float(q) for q in constants.QUANTILES] != CISCO_LEVELS:
+            raise ValueError(f"unexpected CTSM quantile levels: {constants.QUANTILES}")
+        postprocessing.gates = lambda x: (False, False)      # no clip at zero, no integer snap
+        path = hf_hub_download(CISCO_REPO, "model.safetensors", revision=CISCO_REVISION)
+        _cisco = load_model(checkpoint_path=path, device=DEVICE, use_timestamps=False)
+    out = _cisco.forecast(list(values), horizon_len=h, batch_size=int(os.environ.get("CISCO_BATCH", "64")))
+    if len(out) != len(values):
+        raise ValueError(f"unexpected CTSM batch size {len(out)}")
+    quantiles = np.array([[float(np.asarray(r["quantiles"][str(q)])[h - 1]) for q in CISCO_LEVELS]
+                          for r in out])
+    if not np.all(np.isfinite(quantiles)):
+        raise ValueError("CTSM produced nonfinite quantiles")
+    if np.any(np.diff(quantiles, axis=1) < 0.0):
+        raise ValueError("CTSM produced crossing quantiles")
+    return quantiles
+
+
+def cisco_dists(ch, h=1):
+    """CTSM 1.5's 15 native levels through the fixed-bandwidth reconstruction."""
+    try:
+        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+        contexts = fs._ctx_batch(source)
+        quantiles = _memo_quantiles("cisco", contexts, h,
+                                    lambda: cisco_quantiles_from_contexts(contexts, h=h))
+        spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
+        return [fixed_bandwidth_quantile_dist(CISCO_LEVELS, row, spacing_multiplier=spacing)
+                for row in quantiles]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  cisco failed: {e}", flush=True); return None
+
+
 # Granite PatchTST-FM r2 (IBM, 2026-08), ~385M, OpenMDW-1.0. GIFT-Eval CRPS 0.467,
 # the best open-weight entry. Pretraining: GiftEvalPretrain subset, KernelSynth,
 # TSMixup outside GIFT's eval set, CauKer; FRED/M4 not stated.
@@ -3926,6 +3986,8 @@ def make_registry(h=1):
         # EXAONE Forecast for Finance 1.0 (LG AI Research): nine deciles tight, and all 21 native levels
         "EXAONE-Finance-1.0":      lambda ch: exaone_dists(ch, h),
         "EXAONE-Finance-1.0(q21)": lambda ch: exaone_dists(ch, h, "q21"),
+        # Cisco Time Series Model 1.5: its 15 native levels
+        "CiscoTSM-1.5(q15)": lambda ch: cisco_dists(ch, h),
         # Granite PatchTST-FM r2 (IBM): native 99 levels (fair arm) and nine deciles tight/wide
         "PatchTST-FM-r2(q99)": lambda ch: patchtstfm_dists(ch, h, "r2", "q99"),
         "PatchTST-FM-r2":      lambda ch: patchtstfm_dists(ch, h, "r2", "q9"),
