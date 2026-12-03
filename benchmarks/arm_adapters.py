@@ -302,6 +302,74 @@ def _memo_quantiles(tag, contexts, h, fn):
     return _QMEMO[key]
 
 
+# ---- multi-lead adapters: one K-step request per origin, every lead read from it ----
+# The per-lead arms (make_registry(h)) ask a model for h steps and keep step h, one
+# run per lead. A trader acting on leads 1..K asks once for K steps. The two agree
+# only if the model is self-consistent across requested horizons; laplace(k) is not
+# by construction (multi-scale at k > 1, k-dependent warm-up and tail thresholds).
+# Target t (the last TEST positions of ch) at lead j is forecast from the context
+# ending at t - j, as in the per-lead arms. The contexts ending at the TEST + K - 1
+# positions n-TEST-K+1 .. n-1 cover every (target, lead); lead j of target i is row
+# i - j + K of that batch, step j.
+def _check_all_steps(name, full, n, h, levels):
+    full = np.asarray(full, dtype=float)
+    if full.shape != (n, h, len(levels)):
+        raise ValueError(f"unexpected {name} all-steps shape {full.shape}")
+    if not np.all(np.isfinite(full)):
+        raise ValueError(f"{name} produced nonfinite quantiles")
+    if np.any(np.diff(full, axis=2) < 0.0):
+        raise ValueError(f"{name} produced crossing quantiles")
+    return full
+
+
+def _multilead_contexts(ch, K):
+    """Contexts ending at each of the TEST + K - 1 origins that serve leads 1..K."""
+    old = fs.TEST
+    try:
+        fs.TEST = TEST + K - 1
+        return np.asarray(fs._ctx_batch(ch), dtype=np.float32)
+    finally:
+        fs.TEST = old
+
+
+def multilead_from_full(full, K):
+    """Split an (TEST + K - 1, K, levels) all-steps array into {lead j: (TEST, levels)}."""
+    full = np.asarray(full)
+    if full.shape[0] != TEST + K - 1 or full.shape[1] != K:
+        raise ValueError(f"all-steps array {full.shape} does not cover TEST={TEST}, K={K}")
+    return {j: full[np.arange(TEST) - j + K, j - 1, :] for j in range(1, K + 1)}
+
+
+def multilead_quantile_dists(ch, K, qfn, levels, recon):
+    """{lead j: list of TEST Dists} from one K-step request per origin. ``qfn(contexts, K)``
+    returns the model's (n, K, levels) all-steps quantiles; ``recon(levels, row)`` is the
+    same reconstruction the per-lead arm uses."""
+    full = qfn(_multilead_contexts(ch, K), K)
+    return {j: [recon(levels, row) for row in q] for j, q in multilead_from_full(full, K).items()}
+
+
+def tirex_quantiles_all(contexts, K):
+    """TiRex's nine deciles at every step 1..K, shape (n, K, 9): the call tirex_dists makes."""
+    global _tirex
+    from tirex import load_model
+    if _tirex is None:
+        _tirex = load_model("NX-AI/TiRex", device=DEVICE, backend="torch")
+    import torch
+    q, _mean = _tirex.forecast(context=torch.as_tensor(contexts), prediction_length=K, output_type="numpy")
+    return _check_all_steps("TiRex", np.asarray(q), len(contexts), K, LEVELS9)
+
+
+def laplace_multilead(ch, K, tails="gpd"):
+    """{lead j: list of TEST Dists} from ONE laplace(K): lead j of target t is element
+    j - 1 of the K predictives laplace(K) issued after observing y[t - j]."""
+    f = laplace(K, tails=tails); st = None; issued = []
+    for yv in ch:
+        d, st = f(yv, st)
+        issued.append(d)
+    n = len(ch)
+    return {j: [issued[t - j][j - 1] for t in range(n - TEST, n)] for j in range(1, K + 1)}
+
+
 def tirex2_dists(ch, h=1, recon=None):
     """TiRex-2 native quantiles reconstructed as benchmark ``Dist`` objects."""
     try:
@@ -315,7 +383,7 @@ def tirex2_dists(ch, h=1, recon=None):
 
 
 _timestral = {}
-def timestral_quantiles_from_contexts(contexts, h=1, size="28M"):
+def timestral_quantiles_from_contexts(contexts, h=1, size="28M", all_steps=False):
     """Timestral's native 21-level quantile forecast at horizon ``h``,
     one row per context: shape ``(n, 21)`` at the levels in ``LEVELS21``.
 
@@ -350,8 +418,11 @@ def timestral_quantiles_from_contexts(contexts, h=1, size="28M"):
         fc = model.forecast(values[i:i + batch, None, :], prediction_length=h,
                             symmetric_averaging=False, clip_nonnegative=False)
         q = np.asarray(fc.quantiles, dtype=float)             # (b, 1, h, 21)
-        rows.append(q[:, 0, h - 1, :])
-    quantiles = np.concatenate(rows, axis=0)
+        rows.append(q[:, 0, :, :])
+    full = np.concatenate(rows, axis=0)                       # (n, h, 21)
+    if all_steps:
+        return _check_all_steps("Timestral", full, len(values), h, LEVELS21)
+    quantiles = full[:, h - 1, :]
     if quantiles.shape != (len(values), len(LEVELS21)):
         raise ValueError(f"unexpected Timestral forecast shape: {quantiles.shape}")
     if not np.all(np.isfinite(quantiles)):
@@ -540,7 +611,7 @@ CHRONOS2_MODEL_ID = "amazon/chronos-2"
 CHRONOS2_MODEL_REVISION = "29ec3766d36d6f73f0696f85560a422f50e8498c"
 
 _chronos2 = None
-def chronos2_quantiles_from_contexts(contexts, h=1, batch_size=None):
+def chronos2_quantiles_from_contexts(contexts, h=1, batch_size=None, all_steps=False):
     """Chronos-2's native 21-level quantile forecast at horizon ``h``, one row
     per context: shape ``(n, 21)`` at the levels in ``LEVELS21``.
 
@@ -577,6 +648,9 @@ def chronos2_quantiles_from_contexts(contexts, h=1, batch_size=None):
             torch.from_numpy(values[:, None, :]), prediction_length=h,
             batch_size=batch, cross_learning=False, limit_prediction_length=False,
         )                                               # list of (1, 21, h)
+    if all_steps:                                       # (n, h, 21), crossings sorted as below
+        full = np.stack([np.asarray(fc, dtype=float)[0].T for fc in forecasts])
+        return _check_all_steps("Chronos-2", np.sort(full, axis=2), len(values), h, LEVELS21)
     quantiles = np.stack(
         [np.asarray(fc, dtype=float)[0, :, h - 1] for fc in forecasts])
     if quantiles.shape != (len(values), len(LEVELS21)):
@@ -1678,7 +1752,7 @@ def csp_dists(ch, h=1, variant="default"):
 
 _timeh2o = {}
 _timeh2o_memo = {}
-def timeh2o_quantiles_from_contexts(contexts, h=1, size="v1"):
+def timeh2o_quantiles_from_contexts(contexts, h=1, size="v1", all_steps=False):
     """TimeH2O's native nine-decile forecast at horizon ``h``, shape ``(n, 9)``.
 
     Package defaults kept for the model's own ensembling (``patch_ensemble``
@@ -1698,7 +1772,7 @@ def timeh2o_quantiles_from_contexts(contexts, h=1, size="v1"):
         raise ValueError("contexts must be a nonempty two-dimensional array")
     if not np.all(np.isfinite(values)):
         raise ValueError("contexts contain nonfinite values")
-    key = (size, h, fs.TEST, hashlib.sha1(values.tobytes()).hexdigest())
+    key = (size, h, fs.TEST, bool(all_steps), hashlib.sha1(values.tobytes()).hexdigest())
     if key in _timeh2o_memo:
         return _timeh2o_memo[key]
     if size not in _timeh2o:
@@ -1714,7 +1788,11 @@ def timeh2o_quantiles_from_contexts(contexts, h=1, size="v1"):
             q = np.asarray(fc.quantiles, dtype=float)              # (h, 9)
             if q.shape != (h, len(LEVELS9)):
                 raise ValueError(f"unexpected TimeH2O forecast shape {q.shape}")
-            rows.append(q[h - 1])
+            rows.append(q if all_steps else q[h - 1])
+    if all_steps:
+        full = _check_all_steps("TimeH2O", np.stack(rows), len(values), h, LEVELS9)
+        _timeh2o_memo.clear(); _timeh2o_memo[key] = full
+        return full
     quantiles = np.stack(rows)
     if quantiles.shape != (len(values), len(LEVELS9)):
         raise ValueError(f"unexpected TimeH2O quantile shape {quantiles.shape}")
@@ -4172,3 +4250,27 @@ def make_registry(h=1):
 
 
 REGISTRY = make_registry(1)
+
+
+def make_multilead_registry(K):
+    """Multi-lead arms: ``name(kK)`` -> fn(ch) returning {lead j: list of TEST Dists}
+    for j = 1..K, from one K-step request per origin. Each uses exactly the model
+    call and reconstruction of its per-lead arm ``name`` in make_registry(j), so
+    any difference between ``name`` at lead j and ``name(kK)`` at lead j is the
+    model's own inconsistency across requested horizons."""
+    spacing = lambda: float(os.environ.get("FM_Q_SPACING", "0.5"))
+    fb = lambda lv, row: fixed_bandwidth_quantile_dist(lv, row, spacing_multiplier=spacing())
+    wide = lambda lv, row: _wide_recon()(lv, row)
+    tag = f"(k{K})"
+    return {
+        "laplace" + tag: lambda ch: laplace_multilead(ch, K),
+        "Chronos-2" + tag: lambda ch: multilead_quantile_dists(
+            ch, K, lambda c, k: chronos2_quantiles_from_contexts(c, h=k, all_steps=True), LEVELS21, fb),
+        "Timestral-209M(q21)" + tag: lambda ch: multilead_quantile_dists(
+            ch, K, lambda c, k: timestral_quantiles_from_contexts(c, h=k, size="209M", all_steps=True),
+            LEVELS21, fb),
+        "TimeH2O-v1(wide)" + tag: lambda ch: multilead_quantile_dists(
+            ch, K, lambda c, k: timeh2o_quantiles_from_contexts(c, h=k, size="v1", all_steps=True),
+            LEVELS9, wide),
+        "TiRex(wide)" + tag: lambda ch: multilead_quantile_dists(ch, K, tirex_quantiles_all, LEVELS9, wide),
+    }

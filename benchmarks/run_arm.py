@@ -75,10 +75,15 @@ REGIME = os.environ.get("ARM_REGIME", "")     # econ | price | "" (both)
 SPLIT = os.environ.get("ARM_SPLIT", "")       # train | valid | "" (both): the family split (learned_split)
 PREMAX = int(os.environ.get("ARM_PREMAX", 0))  # cap series before the split (0 = none)
 ARM_H = int(os.environ.get("ARM_H", "1"))     # forecast horizon k (1 = canonical study)
+# ARM_LEADS=K scores leads 1..K in one pass: PRED_OUT must contain "{h}" and lead j is
+# written to PRED_OUT.format(h=j). Methods may be per-lead arms (each lead from
+# make_registry(j), the model asked for j steps) or multi-lead arms "name(kK)" (one
+# K-step request per origin, every lead read from it); see aa.make_multilead_registry.
+LEADS = int(os.environ.get("ARM_LEADS", "0"))
 NSHARD = int(os.environ.get("ARM_NSHARD", 1))
 SHARDS = {int(s) for s in os.environ.get("ARM_SHARDS", "0").split(",") if s != ""}
 # context + test window + lag headroom + horizon shift (h-1 for the k-step origin)
-MINLEN = CTX + TEST + 12 + max(0, ARM_H - 1)
+MINLEN = CTX + TEST + 12 + max(0, max(ARM_H, LEADS) - 1)
 REGISTRY = aa.make_registry(ARM_H)
 
 
@@ -89,7 +94,73 @@ def done_keys(path):
         return {(r["series"], r["method"]) for r in csv.DictReader(fh)}
 
 
+def select_series():
+    """The corpus series this run scores, after the regime, cap, split and shard filters."""
+    series = list(iter_series(ARM))
+    if REGIME:
+        series = [x for x in series if regime(x[1]) == REGIME]
+    if PREMAX:
+        series = series[:PREMAX]
+    if SPLIT:
+        from learned_split import split_of
+        series = [x for x in series if split_of(x[0]) == SPLIT]
+    if ARM_MAX:
+        series = series[:ARM_MAX]
+    return [(j, x) for j, x in enumerate(series) if j % NSHARD in SHARDS]
+
+
+def main_leads():
+    """ARM_LEADS=K: leads 1..K for every method in one pass over the series."""
+    if "{h}" not in OUT:
+        sys.exit("ARM_LEADS needs PRED_OUT containing {h}")
+    multi = aa.make_multilead_registry(LEADS)
+    per = {h: aa.make_registry(h) for h in range(1, LEADS + 1)}
+    for m in METHODS:
+        if m not in multi and m not in per[1]:
+            sys.exit(f"unknown method {m!r}; multi-lead arms: {sorted(multi)}")
+    outs = {h: OUT.format(h=h) for h in range(1, LEADS + 1)}
+    for p in outs.values():
+        os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+    done = {h: done_keys(p) for h, p in outs.items()}
+    writers = {h: PredictionWriter(p) for h, p in outs.items()}
+    series = select_series()
+    print(f"[run_arm] {ARM}: {len(series)} series, leads 1..{LEADS}, methods={METHODS} "
+          f"CTX={CTX} TEST={TEST} dev={aa.DEVICE}", flush=True)
+    scored = skipped = 0
+    for j, (sid, title, ch) in series:
+        ch = ch[-aa.fs.HIST:]
+        if len(ch) < MINLEN:
+            skipped += 1
+            continue
+        y = ch[len(ch) - TEST:]
+        study = f"{ARM}:{regime(title)}"
+        for m in METHODS:
+            if all((sid, m) in done[h] for h in outs):
+                continue
+            t = time.time()
+            if m in multi:
+                by_lead = multi[m](ch)
+            else:
+                by_lead = {h: per[h][m](ch) for h in outs}
+            if by_lead is None or any(by_lead.get(h) is None for h in outs):
+                print(f"  {ARM} {j} {sid} {m} failed", flush=True)
+                continue
+            for h, dists in by_lead.items():
+                if (sid, m) in done[h]:
+                    continue
+                for step, d in enumerate(dists):
+                    writers[h].step(study, sid, m, step, float(y[step]), dist=d)
+                writers[h].flush()
+            print(f"  {ARM} {j} {sid} {m} ({time.time()-t:.1f}s)", flush=True)
+        scored += 1
+    for w in writers.values():
+        w.close()
+    print(f"[run_arm] done: scored {scored}, skipped {skipped} (too short)", flush=True)
+
+
 def main():
+    if LEADS:
+        return main_leads()
     if not (METHODS and ARM and OUT):
         sys.exit("set ARM_METHODS, ARM_CORPUS, PRED_OUT")
     for m in METHODS:
