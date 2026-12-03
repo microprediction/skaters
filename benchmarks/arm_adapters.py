@@ -1891,6 +1891,73 @@ def chakrats_dists(ch, h=1, levels="q9"):
         print(f"  chakrats failed: {e}", flush=True); return None
 
 
+# EXAONE Forecast for Finance 1.0 (LG AI Research, 2026-09; arXiv 2609.04239).
+# 202M parameters, an attention-free convolutional network pretrained on a
+# synthetic financial corpus (heavy tails, volatility clustering, jumps, regime
+# shifts); context 512, inputs on their natural scale (it normalizes inside).
+# Native output: 21 quantile levels. Package exaone-forecast 1.0.0 from
+# github.com/LGAI-Research/EXAONE-Forecast at commit 1ef132e (pinned in
+# benchmarks/exaone_requirements.lock); weights pinned to EXAONE_REVISION. The
+# package's default repo id (LG-AI-Research/EXAONE-Finance-1.0) now redirects,
+# so the current name is passed. Licence: EXAONE AI Model License (research and
+# evaluation; results may be published, Section 2.1b; a publication names the
+# model and its version, Section 4.3; no commercial use).
+EXAONE_REPO = "LG-AI-Research/EXAONE-Forecast-for-Finance-1.0"
+EXAONE_REVISION = "2ff63dc948c52046767dc67658ceef1dabbfb5a2"
+_exaone = None
+
+
+def exaone_quantiles_from_contexts(contexts, h=1):
+    """EXAONE Finance's native 21-level quantile forecast at horizon ``h``, one
+    row per context: shape ``(n, 21)`` at the levels in ``LEVELS21``. Each row is
+    forecast as its own series; contexts shorter than 512 are left-padded with
+    NaN by the package, as it does for any short series."""
+    from exaone_forecast.finance import from_pretrained
+
+    global _exaone
+    values = np.ascontiguousarray(contexts, dtype=np.float32)
+    if values.ndim != 2 or values.shape[1] < 1:
+        raise ValueError("contexts must be a nonempty two-dimensional array")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("contexts contain nonfinite values")
+    if _exaone is None:
+        _exaone = from_pretrained(device=DEVICE, repo_id=EXAONE_REPO, revision=EXAONE_REVISION)
+    model = _exaone
+    levels = np.asarray(model.quantiles, dtype=float)
+    if levels.shape != (21,) or not np.allclose(levels, LEVELS21):
+        raise ValueError(f"unexpected EXAONE quantile levels: {levels.tolist()}")
+    q = np.asarray(model.predict(list(values), h), dtype=float)
+    if q.shape != (len(values), 21, h):
+        raise ValueError(f"unexpected EXAONE forecast shape {q.shape}")
+    quantiles = q[:, :, h - 1]
+    if not np.all(np.isfinite(quantiles)):
+        raise ValueError("EXAONE produced nonfinite quantiles")
+    if np.any(np.diff(quantiles, axis=1) < 0.0):
+        raise ValueError("EXAONE produced crossing quantiles")
+    return quantiles
+
+
+def exaone_dists(ch, h=1, levels="q9"):
+    """EXAONE Finance quantiles as benchmark ``Dist`` objects, as for ChakraTS:
+    ``"q9"`` keeps the nine deciles, ``"q21"`` all 21 levels, both through the
+    same fixed-bandwidth reconstruction. Both arms share one forecast."""
+    try:
+        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+        contexts = fs._ctx_batch(source)
+        quantiles = _memo_quantiles("exaone", contexts, h,
+                                    lambda: exaone_quantiles_from_contexts(contexts, h=h))
+        spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
+        if levels == "q9":
+            return [fixed_bandwidth_quantile_dist(
+                LEVELS9, row[_Q9_IN_21], spacing_multiplier=spacing
+            ) for row in quantiles]
+        return [fixed_bandwidth_quantile_dist(
+            LEVELS21, row, spacing_multiplier=spacing
+        ) for row in quantiles]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  exaone failed: {e}", flush=True); return None
+
+
 # Granite PatchTST-FM r2 (IBM, 2026-08), ~385M, OpenMDW-1.0. GIFT-Eval CRPS 0.467,
 # the best open-weight entry. Pretraining: GiftEvalPretrain subset, KernelSynth,
 # TSMixup outside GIFT's eval set, CauKer; FRED/M4 not stated.
@@ -3856,6 +3923,9 @@ def make_registry(h=1):
         # ChakraTS-OS-10M (YHat Labs; PR #418 by the vendor): nine deciles tight, and all 21 native levels
         "ChakraTS-OS-10M":      lambda ch: chakrats_dists(ch, h),
         "ChakraTS-OS-10M(q21)": lambda ch: chakrats_dists(ch, h, "q21"),
+        # EXAONE Forecast for Finance 1.0 (LG AI Research): nine deciles tight, and all 21 native levels
+        "EXAONE-Finance-1.0":      lambda ch: exaone_dists(ch, h),
+        "EXAONE-Finance-1.0(q21)": lambda ch: exaone_dists(ch, h, "q21"),
         # Granite PatchTST-FM r2 (IBM): native 99 levels (fair arm) and nine deciles tight/wide
         "PatchTST-FM-r2(q99)": lambda ch: patchtstfm_dists(ch, h, "r2", "q99"),
         "PatchTST-FM-r2":      lambda ch: patchtstfm_dists(ch, h, "r2", "q9"),

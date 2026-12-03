@@ -110,6 +110,8 @@ MODELS = {
     # gated (see enabled_models): joins once the licence token or the weights are present (PR #418)
     "ChakraTS-OS-10M":      (".venv-chakrats", "C", {"YHATMODELS_NO_BROWSER": "1"}),
     "ChakraTS-OS-10M(q21)": (".venv-chakrats", "C", {"YHATMODELS_NO_BROWSER": "1"}),
+    "EXAONE-Finance-1.0":      (".venv-exaone", "C", {}),
+    "EXAONE-Finance-1.0(q21)": (".venv-exaone", "C", {}),
     "PatchTST-FM-r2(q99)":  (".venv-patchtstfm", "C", {}),
     "PatchTST-FM-r2":       (".venv-patchtstfm", "C", {}),
     "PatchTST-FM-r2(wide)": (".venv-patchtstfm", "C", {}),
