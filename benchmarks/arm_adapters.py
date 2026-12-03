@@ -2018,6 +2018,64 @@ def cisco_dists(ch, h=1):
         print(f"  cisco failed: {e}", flush=True); return None
 
 
+# PathFM (Caltech and AWS, 2026-10; arXiv 2610.22358), a flow-matching
+# generative head on Chronos-2 plumbing that draws whole sample paths. 300M;
+# weights CC-BY-NC-4.0 (attribution, non-commercial), code CC-BY-NC-4.0 with
+# Apache-2.0 and MIT parts. Package pathfm 0.1.0 from github.com/autogluon/PathFM
+# at commit 8a3a42c (benchmarks/pathfm_requirements.lock; it pins torch 2.9.1
+# and numpy 1.26.4); weights pinned to PATHFM_REVISION. Kept at the vendor's
+# sampler (one distilled ODE step, seed 42); PATHFM_SAMPLES draws per forecast
+# (default 100, the vendor default is 32, too few for 1% and 99% levels).
+# Two arms share one draw: "kde" is the Silverman KDE every sampling arm uses
+# (Sundial, NPTS, PyMC); "q21" takes the 21 standard levels from the samples
+# and the fixed-bandwidth reconstruction the quantile models use (#420).
+PATHFM_REPO = "autogluon/pathfm-300m"
+PATHFM_REVISION = "7a365c501033584acae524dc5fb7331306cf7156"
+_pathfm = None
+
+
+def pathfm_samples_from_contexts(contexts, h=1):
+    """PathFM sample paths at horizon ``h``, one row per context: ``(n, samples)``."""
+    import torch
+    from pathfm import PathFMPipeline
+
+    global _pathfm
+    values = np.ascontiguousarray(contexts, dtype=np.float32)
+    if values.ndim != 2 or values.shape[1] < 1:
+        raise ValueError("contexts must be a nonempty two-dimensional array")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("contexts contain nonfinite values")
+    n_samples = int(os.environ.get("PATHFM_SAMPLES", "100"))
+    if _pathfm is None:
+        _pathfm = PathFMPipeline.from_pretrained(PATHFM_REPO, revision=PATHFM_REVISION, device=DEVICE,
+                                                 num_samples=n_samples)
+    paths = _pathfm.predict_samples(torch.from_numpy(values)[:, None, :], prediction_length=h)
+    rows = [np.asarray(p, dtype=float)[0, :, h - 1] for p in paths]   # [channels, samples, horizon]
+    out = np.stack(rows)
+    if out.shape != (len(values), n_samples):
+        raise ValueError(f"unexpected PathFM sample shape {out.shape}")
+    if not np.all(np.isfinite(out)):
+        raise ValueError("PathFM produced nonfinite samples")
+    return out
+
+
+def pathfm_dists(ch, h=1, mode="kde"):
+    """PathFM samples as benchmark ``Dist`` objects: ``"kde"`` (as Sundial) or
+    ``"q21"`` (21 sample quantiles, fixed-bandwidth reconstruction)."""
+    try:
+        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+        contexts = fs._ctx_batch(source)
+        samples = _memo_quantiles("pathfm", contexts, h,
+                                  lambda: pathfm_samples_from_contexts(contexts, h=h))
+        if mode == "kde":
+            return [fs.sample_dist(row) for row in samples]
+        spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
+        return [fixed_bandwidth_quantile_dist(LEVELS21, np.quantile(row, LEVELS21), spacing_multiplier=spacing)
+                for row in samples]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  pathfm failed: {e}", flush=True); return None
+
+
 # Granite PatchTST-FM r2 (IBM, 2026-08), ~385M, OpenMDW-1.0. GIFT-Eval CRPS 0.467,
 # the best open-weight entry. Pretraining: GiftEvalPretrain subset, KernelSynth,
 # TSMixup outside GIFT's eval set, CauKer; FRED/M4 not stated.
@@ -3988,6 +4046,9 @@ def make_registry(h=1):
         "EXAONE-Finance-1.0(q21)": lambda ch: exaone_dists(ch, h, "q21"),
         # Cisco Time Series Model 1.5: its 15 native levels
         "CiscoTSM-1.5(q15)": lambda ch: cisco_dists(ch, h),
+        # PathFM 300M (Caltech and AWS): sample paths, as a KDE (as Sundial) and as 21 sample quantiles
+        "PathFM-300M":      lambda ch: pathfm_dists(ch, h, "kde"),
+        "PathFM-300M(q21)": lambda ch: pathfm_dists(ch, h, "q21"),
         # Granite PatchTST-FM r2 (IBM): native 99 levels (fair arm) and nine deciles tight/wide
         "PatchTST-FM-r2(q99)": lambda ch: patchtstfm_dists(ch, h, "r2", "q99"),
         "PatchTST-FM-r2":      lambda ch: patchtstfm_dists(ch, h, "r2", "q9"),
