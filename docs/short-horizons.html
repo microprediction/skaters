@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>skaters — short-horizon applications</title>
+  <meta name="description" content="Where one-step and short-horizon distributional forecasting is useful: economic surprises, streaming monitoring, normalization, dependence modeling, and repeated decisions." />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+    onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]});"></script>
+  <link rel="stylesheet" href="./academic.css?v=20261117" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="nav-inner">
+      <a class="brand" href="/">skaters</a>
+      <nav>
+        <a href="/">Home</a>
+        <span class="menu" tabindex="0"><span class="menu-label">Implementations &#9662;</span>
+          <span class="drop">
+            <a href="/languages.html">Overview</a>
+            <a href="/ports/python.html">Python</a>
+            <a href="/ports/torch.html">torch</a>
+            <a href="/ports/rust.html">Rust</a>
+            <a href="/ports/javascript.html">JavaScript</a>
+            <a href="/ports/r.html">R</a>
+            <a href="/ports/julia.html">Julia</a>
+          </span>
+        </span>
+        <span class="menu" tabindex="0"><span class="menu-label">Models &#9662;</span>
+          <span class="drop">
+            <a href="/guide.html#laplace">laplace</a>
+            <a href="/learned.html">granger</a>
+            <a href="/flesaker.html">flesaker</a>
+          </span>
+        </span>
+        <span class="menu" tabindex="0"><span class="menu-label">Usage &#9662;</span>
+          <span class="drop">
+            <a href="/examples.html">Examples</a>
+            <a href="/faq.html">FAQ</a>
+            <a href="/skills.html">Skills</a>
+            <a href="/sandwich.html">Sandwich pattern</a>
+            <a href="/sidecar.html">Sidecar pattern</a>
+            <a href="/homogenization.html">Homogenization</a>
+            <a href="/refunds.html">Misuse</a>
+          </span>
+        </span>
+        <span class="menu" tabindex="0"><span class="menu-label">Assessment &#9662;</span>
+          <span class="drop">
+            <a href="/benchmarks.html">Accuracy</a>
+            <a href="/challengers.html">Results</a>
+            <a href="/metrics.html">Metrics</a>
+            <a href="/performance.html">Performance</a>
+            <a href="/footprint.html">Footprint</a>
+            <span class="sub" tabindex="0"><span class="menu-label">Foundational &#9656;</span>
+              <span class="subdrop">
+                <a href="https://foundationalprediction.com/">All</a>
+                <a href="/foundation/chronos.html">Chronos</a>
+                <a href="/foundation/tirex.html">TiRex</a>
+                <a href="/foundation/timesfm.html">TimesFM</a>
+                <a href="/foundation/timesfm3.html">TimesFM3</a>
+                <a href="/foundation/sundial.html">Sundial</a>
+                <a href="/foundation/flowstate.html">FlowState</a>
+                <a href="/foundation/timestral.html">Timestral</a>
+                <a href="/foundation/t0gamma.html">t0-gamma</a>
+                <a href="/foundation/timeh2o.html">TimeH2O</a>
+                <a href="/foundation/chronos2.html">Chronos-2</a>
+                <a href="/foundation/tirex2.html">TiRex-2</a>
+                <a href="/foundation/toto2.html">Toto 2.0</a>
+                <a href="/foundation/ttm3.html">TTM-R3</a>
+                <a href="/foundation/moirai2.html">Moirai 2.0</a>
+                <a href="/foundation/tinycast.html">TinyCast</a>
+                <a href="/foundation/simons.html">Simons</a>
+                <a href="/foundation/ciproto.html">ci-proto</a>
+                <a href="/foundation/hirondel.html">Hirondel</a>
+                <a href="/foundation/iamtime.html">iAmTime</a>
+                <a href="/foundation/timessm.html">TimeSSM</a>
+                <a href="/foundation/kairos.html">Kairos</a>
+                <a href="/foundation/timers1.html">Timer-S1</a>
+                <a href="/foundation/yug.html">Yug</a>
+                <a href="/foundation/tafsut.html">Tafsut</a>
+                <a href="/foundation/patchtstfm.html">PatchTST-FM</a>
+                <a href="/foundation/tabby.html">Tabby</a>
+                <a href="/foundation/citras.html">CITRAS-FM</a>
+                <a href="/foundation/tsicl.html">TS-ICL</a>
+                <a href="/foundation/kumo.html">Kumo Tabular</a>
+              </span>
+            </span>
+          </span>
+        </span>
+        <a href="/demos/">Demos</a>
+        <a href="/papers.html">Papers</a>
+        <span class="menu" tabindex="0"><span class="menu-label">Docs &#9662;</span>
+          <span class="drop">
+            <a href="/guide.html">Methodology</a>
+            <a href="/draws.html">Draws</a>
+            <a href="/scope.html">Scope</a>
+            <a href="/languages.html">Languages</a>
+            <a href="/heritage.html">Heritage</a>
+            <a href="/acknowledgements.html">Acknowledgements</a>
+          </span>
+        </span>
+        <a href="https://github.com/microprediction/skaters">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <h1>Where short-horizon forecasting is useful</h1>
+    <p class="subtitle">Applications in which the next observation, or the next few observations,
+      matter more than a long forecast trajectory.</p>
+
+    <p>Skaters was designed for large numbers of streams that cannot each justify
+      a bespoke statistical model. For a fixed small horizon <code>k</code>,
+      a skater updates its state and issues predictive distributions at a cost
+      independent of the length of the observed history. The strongest evidence
+      for <code>laplace</code> concerns one-step-ahead prediction on non-price
+      economic series. The question for an application is whether that
+      distribution is the object it needs.</p>
+
+    <h2>Two uses of the same forecast</h2>
+    <p>Write $F_t$ for the predictive CDF of $Y_{t+1}$ issued after observing
+      $Y_t$. Before the next observation arrives, an application can use it
+      to compute a threshold probability, $1-F_t(b)$, a quantile, or an
+      expected loss. If an action affects only the next interval and can be
+      chosen afresh afterwards, a one-period decision may take the form</p>
+    <p>$$a_t^*=\arg\min_a \int L(a,y)\,dF_t(y).$$</p>
+    <p>This reduction requires the loss and feasible actions to be genuinely
+      local to the interval. Persistent commitments, transaction costs and
+      state-dependent future opportunities can make longer horizons relevant.</p>
+    <p>After the observation arrives, the same forecast gives a different
+      kind of information: how surprising the observation was, judged against
+      what was known beforehand.</p>
+    <p>$$u_{t+1}=F_t(Y_{t+1}),\qquad
+      z_{t+1}=\Phi^{-1}(u_{t+1}).$$</p>
+    <p>With the true continuous conditional distribution given the series'
+      entire past, the PIT sequence is IID uniform and the inverse-normal
+      sequence is IID standard normal. An estimated forecast does not
+      guarantee either property. Check calibration and residual serial
+      dependence on held-out observations; discrete outcomes need a
+      randomized PIT for the exact uniformity result. For monitoring and
+      normalization, the one-step forecast is not a compromise imposed by a
+      short forecast horizon. It is the reference distribution the task calls for.
+      See the <a href="/demos/normalization.html">normalization demo</a> and
+      <a href="/scope.html">scope</a>.</p>
+
+    <h2>Applications to consider first</h2>
+    <p>The following examples are ordered roughly by how directly a short-horizon
+      univariate distribution serves the task, not by measured commercial value
+      or demonstrated forecasting accuracy in every domain.</p>
+    <table>
+      <thead><tr><th>Application</th><th>What the distribution supplies</th></tr></thead>
+      <tbody>
+        <tr><td>Economic releases and business metrics</td><td>A comparable
+          surprise for each new observation of employment, production, revenue,
+          inventory levels or other regularly reported quantities. It is a
+          surprise relative to the series' own history, not necessarily to
+          economists' consensus or all publicly available information.</td></tr>
+        <tr><td>Data quality and streaming anomaly detection</td><td>A reference
+          for flagging unusual incoming values across many feeds, rather than
+          maintaining a different fixed threshold for each. A rare value is not
+          necessarily an erroneous one; retain the raw value and account for
+          multiple alarms.</td></tr>
+        <tr><td>Distributional normalization</td><td>Transform each arriving
+          feature into a causal innovation for downstream regression, clustering
+          or online learning, rather than relying only on trailing mean and
+          variance.</td></tr>
+        <tr><td>Multivariate dependence modeling</td><td>Normalize the
+          individual series first, then estimate covariance, copulas or other
+          relationships among their innovations. Align the observation clocks
+          and model cross-stream dependence separately.</td></tr>
+        <tr><td>Risk monitoring and repeated financial decisions</td><td>Tail
+          probabilities and conditional uncertainty over the next meaningful
+          holding or review interval. A joint portfolio decision still needs
+          a joint return distribution and relevant costs.</td></tr>
+        <tr><td>Operational monitoring</td><td>Unusual latency, throughput,
+          error rates or equipment measurements at a meaningful sampling
+          interval. Detecting unusual behavior now is different from
+          forecasting remaining useful life.</td></tr>
+        <tr><td>Online model refinement</td><td>A univariate reference
+          distribution, or residual stream, on which another model can improve.
+          External information enters the second stage, not the skater itself.</td></tr>
+        <tr><td>Repeated control decisions</td><td>Uncertainty about a measured
+          variable over the next adjustment interval, when a separate model
+          handles the effect of control actions and any longer-term constraints.</td></tr>
+      </tbody>
+    </table>
+
+    <p>Financial applications are a motivation for short horizons, not evidence
+      that <code>laplace</code> beats specialist return models. For price and
+      return series the <a href="/faq.html">FAQ</a> recommends a fitted GARCH-t.
+      The <a href="https://foundationalprediction.com/horizon-note.pdf">note on
+      investment horizons</a> explains why the next return is sufficient for
+      frictionless log-optimal allocation under its assumptions. In practice,
+      liquidity, trading costs, and other constraints can change the relevant
+      horizon.</p>
+
+    <h2>From many univariate streams to a multivariate model</h2>
+    <p>Suppose $d$ aligned series each have their own one-step predictive CDF.
+      Transform the next observations separately:</p>
+    <p>$$z_{i,t+1}=\Phi^{-1}(F_{i,t}(y_{i,t+1})),
+      \qquad i=1,\ldots,d.$$</p>
+    <p>The downstream problem is to model the joint behavior of the innovations.
+      Even ideal univariate transforms do not imply contemporaneous
+      independence or remove cross-lagged predictability. What they can do is
+      remove the marginal temporal structure learned from each series' own
+      past. This is useful when a single joint model would otherwise have to
+      learn both the marginal dynamics of every stream and their relationships.</p>
+    <p>The same separation works for external information. If $F_t$ has a
+      continuous density $p_t$, a second model can supply a normalized density
+      $r_t$ on the PIT coordinate, conditional on other observations available
+      at forecast time. Then</p>
+    <p>$$q_t(y)=p_t(y)\,r_t(F_t(y)),\qquad
+      \log q_t(y)-\log p_t(y)=\log r_t(F_t(y)).$$</p>
+    <p>The second stage's incremental value can be measured in held-out log
+      likelihood. Its inputs might be other economic series, analyst reports,
+      or a specialized forecast. See the <a href="/sandwich.html">sandwich
+      pattern</a>, <a href="/sidecar.html">sidecar pattern</a> and
+      <a href="/metrics.html">likelihood rationale</a>. These are modeling
+      patterns, not claims that every proposed second stage improves accuracy.</p>
+
+    <h2>When a small k is not enough</h2>
+    <p>Inventory replenishment, workforce scheduling, multi-day dispatch,
+      remaining useful life, and other planning problems may depend on
+      cumulative quantities, extrema, hitting times or a joint future path.
+      A fan of marginal distributions is not that joint path. Nor does
+      repeatedly issuing a new one-step distribution after seeing new
+      observations provide a forecast today of an entire future trajectory.</p>
+    <p>Choose the sampling clock to match the question. A one-step forecast of
+      a weekly total is different from a forecast of tomorrow's daily value;
+      aggregate or sample at the appropriate interval when that defines the
+      target of interest. Decimation does not recover path information lost
+      between samples. Highly oversampled signals may have excellent
+      one-step scores for little practical benefit. The package supports
+      short marginal forecast horizons up to twelve steps, with longer
+      horizons within that range still an area of development. For the
+      supported regime and caveats see <a href="/scope.html">scope</a>.</p>
+
+    <h2>Start with the decision, not the forecast horizon</h2>
+    <p>What will the application do before or after the next observation?
+      What information will be available at that time? If a marginal
+      distribution, tail probability or conditional innovation answers the
+      question, start with <code>k=1</code>. Use natural units and transforms
+      for known constraints, score forecasts against observations not yet seen
+      when they were issued, and measure the downstream task as well as
+      predictive likelihood. If the decision really needs several future
+      values jointly, use a model that supplies that joint distribution.</p>
+    <p>See <a href="/examples.html">examples</a>,
+      <a href="/guide.html">methodology</a>,
+      <a href="/faq.html">FAQ</a> and the
+      <a href="https://foundationalprediction.com/">foundation-model
+      comparisons</a> for the evidence and implementation details.</p>
+  </main>
+
+  <footer>
+    <a href="https://github.com/microprediction/skaters">Source</a> &middot;
+    Part of the <a href="https://repos.microprediction.org/">microprediction</a> family &middot;
+    Authored by <a href="https://home.microprediction.org">Peter Cotton</a>.
+  </footer>
+</body>
+</html>
