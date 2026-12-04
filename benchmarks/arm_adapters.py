@@ -2010,9 +2010,11 @@ def exaone_quantiles_from_contexts(contexts, h=1):
     quantiles = q[:, :, h - 1]
     if not np.all(np.isfinite(quantiles)):
         raise ValueError("EXAONE produced nonfinite quantiles")
-    if np.any(np.diff(quantiles, axis=1) < 0.0):
-        raise ValueError("EXAONE produced crossing quantiles")
-    return quantiles
+    # EXAONE does not enforce monotone levels: rejecting crossings dropped 111 of
+    # 3,013 weekly series (2026-12-04), the ones it handles worst. Crossings are
+    # rearranged by sorting, as for Chronos-2, which never raises pinball loss
+    # (Chernozhukov, Fernandez-Val and Galichon 2010).
+    return np.sort(quantiles, axis=1)
 
 
 def exaone_dists(ch, h=1, levels="q9"):
