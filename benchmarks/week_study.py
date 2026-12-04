@@ -175,6 +175,7 @@ MODELS = {
     "Kumo-small-reg(q99)": (".venv-kumo", "C", {}),
     "Kumo-large-clf8": (".venv-kumo", "C", {}),
     "Kumo-small-clf8": (".venv-kumo", "C", {}),
+    "EpICL-large(q99)": (".venv-epicl", "C", {}),
     # laplace-calibrated sandwiches (quantile-averaged with laplace, own venv):
     "TimesFM+lap": (".venv-timesfm",   "C", {}),
     "TimesFM3+lap": (".venv-timesfm3", "C", {}),

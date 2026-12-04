@@ -594,6 +594,17 @@ MODELS = {
                     links=[("Model card", "https://huggingface.co/bytedance-research/Timer-S1")],
                     arch="Mixture-of-experts decoder, nine native deciles.",
                     variants=[("Timer-S1(wide)", "wide")]),
+    "epicl": dict(name="EpICL", key="EpICL-large(q99)", tight_key="EpICL-large(q99)",
+                  recon="predictive99", vendor="Sacha Braun, Michael I. Jordan, Francis Bach and David Holzmüller",
+                  version="large, epicl 0.1.0", license="OpenMDW-1.1 (weights)", arms=False,
+                  blurb="EpICL models a posterior over the conditional distribution of a tabular response. "
+                        "This benchmark scores its predictive distribution for the next observed change.",
+                  note="As for Kumo, the default 128 changes form an eight-lag table refreshed every ten targets, "
+                       "with four ensemble members. Each forecast is queried separately at the requested horizon. "
+                       "The benchmark reconstructs a density from the 1st through 99th predictive percentiles.",
+                  arch="A frozen Kumo trunk with a warped Student-t process head. This arm uses the non-latent large checkpoint.",
+                  links=[("Paper", "https://arxiv.org/abs/2612.04473"), ("Code", "https://github.com/ElSacho/EpICL"),
+                         ("Model card", "https://huggingface.co/PotoSacho/epicl")]),
     "kumo": dict(name="Kumo Tabular", key="Kumo-large-reg(q99)", tight_key="Kumo-large-reg(q99)",
                  recon="native99", vendor="NVIDIA", version="large (215M)", license="OpenMDW-1.1", arms=False,
                  blurb="Kumo Tabular (September 2026) is a tabular in-context model, not a forecaster. "
@@ -894,7 +905,13 @@ def standalone_tables(model, vs, cov):
                 f"models have, so these numbers are a lower bound on the model.</p>")
         return (head + _TABLE_HEAD + standalone_rows(model, vs, cov) + _TABLE_TAIL
                 + f'<p style="font-size:.9rem;color:var(--muted)">{_COLS_NOTE}</p>')
-    if model.get("recon") == "native99":
+    if model.get("recon") == "predictive99":
+        fair = ("<h3>On 99 predictive percentiles</h3>"
+                "<p>EpICL gives a marginal law for the realized change. For comparison with Kumo, "
+                "the benchmark takes percentiles 1 through 99 of that law and scores the "
+                "standard fixed-bandwidth density reconstruction.</p>")
+        fair_note = "Coverage is measured on the reconstructed predictive distribution."
+    elif model.get("recon") == "native99":
         fair = (f"<h3>On the model's native 99 quantile levels</h3>"
                 f"<p>Arm <code>{model['key']}</code>: the model's own 1% to 99% quantiles, every "
                 f"percentile, through the fixed-bandwidth reconstruction with no bandwidth "

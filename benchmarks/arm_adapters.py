@@ -26,6 +26,7 @@ import hashlib
 import math
 import os
 import sys
+from functools import lru_cache
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -95,6 +96,7 @@ TIMEH2O_REVISIONS = {
 KUMO_MODEL_REVISION = "c5893d418e162b9f841ae179dc767afefff73831"
 KUMO_LAGS, KUMO_STRIDE, KUMO_NE = 8, 10, 4
 LEVELS99 = [round(k / 100, 2) for k in range(1, 100)]
+EPICL_REVISION = "55c16395cf6a4971bef88a2be5c556aba6a6e21b"  # PotoSacho/epicl v1.0.0
 
 
 def fixed_bandwidth_quantile_dist(
@@ -528,6 +530,57 @@ def kumo_dists(ch, h=1, size="large", arm="reg(q21)"):
         raise ValueError(f"unknown Kumo arm {arm!r}")
     except Exception as e:                                 # noqa: BLE001
         print(f"  kumo failed: {e}", flush=True); return None
+
+
+@lru_cache(maxsize=1)
+def _epicl_weights():
+    from huggingface_hub import snapshot_download
+    return snapshot_download(
+        "PotoSacho/epicl", revision=EPICL_REVISION,
+        allow_patterns=["kumo-large.safetensors", "epicl-large/config.json", "epicl-large/model.safetensors"],
+    )
+
+
+def epicl_dists(ch, h=1):
+    """EpICL-L marginal label forecasts on Kumo's lag table and 99-level grid.
+
+    Refresh the table every ten targets, using only labels observed at the
+    first forecast origin in each block. Query one origin at a time because
+    EpICL's predictive law can depend on the other query rows in its batch.
+    The fitted context cache and four preprocessing views are reused within
+    a block. The checkpoint is shared across fits by the upstream package.
+    """
+    try:
+        from epicl import EpICLRegressor
+        from tabfm_wide_study import lag_rows
+
+        if h < 1 or CTX - KUMO_LAGS - h + 1 < 2 or len(ch) < CTX + TEST + h - 1:
+            raise ValueError("need a full context with at least two lagged training targets")
+        model = EpICLRegressor(size="large", n_estimators=KUMO_NE, kv_cache=True,
+                               device=DEVICE, weights=_epicl_weights())
+        spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
+        dists = []
+        for lo, hi in _kumo_blocks(len(ch)):
+            end = lo - h + 1  # exclusive end of observed history at the first origin
+            history = ch[end - CTX:end]
+            features, labels = lag_rows(history, KUMO_LAGS + h - 1, CTX, KUMO_LAGS, h)
+            if np.ptp(labels) == 0.0:
+                dists.extend([Dist([(1.0, float(labels[0]), 1e-9)])] * (hi - lo))
+                continue
+            model.fit(features, labels)
+            for target in range(lo, hi):
+                end = target - h + 1
+                query = np.asarray(ch[end - KUMO_LAGS:end], dtype=np.float32)[None, :]
+                quantiles = model.predict_quantiles(query, alphas=LEVELS99)
+                if quantiles.shape != (1, len(LEVELS99)):
+                    raise ValueError(f"unexpected EpICL quantile shape {quantiles.shape}")
+                dists.append(fixed_bandwidth_quantile_dist(
+                    LEVELS99, quantiles[0], spacing_multiplier=spacing,
+                ))
+        return dists
+    except Exception as e:  # the runner skips unavailable arms without writing partial series
+        print(f"  epicl failed: {e}", flush=True)
+        return None
 
 
 # Chronos-2 (Amazon; arXiv 2510.15821, 2025-10-17; issue #329). Package
@@ -3467,6 +3520,7 @@ def make_registry(h=1):
         "Kumo-small-reg(q99)": lambda ch: kumo_dists(ch, h, "small", "reg(q99)"),
         "Kumo-large-clf8":     lambda ch: kumo_dists(ch, h, "large", "clf8"),
         "Kumo-small-clf8":     lambda ch: kumo_dists(ch, h, "small", "clf8"),
+        "EpICL-large(q99)":    lambda ch: epicl_dists(ch, h),
         "flowstate":   lambda ch: flowstate_dists(ch, h),
         "TabPFN":      lambda ch: tabpfn_dists(ch, h),
         "PyMC":        lambda ch: pymc_dists(ch, h),
