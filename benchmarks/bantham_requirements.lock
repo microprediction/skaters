@@ -1,0 +1,22 @@
+# Bantham arm venv (.venv-bantham, Python 3.12); skaters#424
+# bantham 0.1.0 (PyPI, Apache-2.0; numpy + onnxruntime, no torch); weights digiLab-ai/bantham-1.2M @ b78b63763d895a18d15eade907766283a4a71e32 and digiLab-ai/bantham-4.7M @ 19c45c4eabe4791f11d5d9f6bac91e956909b46a (Apache-2.0)
+anyio==4.16.0
+bantham==0.1.0
+click==8.5.1
+filelock==4.3.3
+flatbuffers==25.12.19
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.0
+httpcore2==2.18.0
+httpx2==2.18.0
+huggingface-hub==2.6.0
+idna==3.21
+numpy==2.5.5
+onnxruntime==1.32.0
+packaging==26.4
+protobuf==7.36.2
+pyyaml==6.0.4
+tqdm==4.70.1
+truststore==0.10.5
+typing-extensions==4.16.0

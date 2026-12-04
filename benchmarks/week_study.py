@@ -122,6 +122,8 @@ MODELS = {
     "EXAONE-Finance-1.0":      (".venv-exaone", "C", {}),
     "EXAONE-Finance-1.0(q21)": (".venv-exaone", "C", {}),
     "CiscoTSM-1.5(q15)":       (".venv-cisco", "C", {}),
+    "Bantham-1.2M(q11)":       (".venv-bantham", "C", {}),
+    "Bantham-4.7M(q11)":       (".venv-bantham", "C", {}),
     "PathFM-300M":             (".venv-pathfm", "C", {}),
     "PathFM-300M(q21)":        (".venv-pathfm", "C", {}),
     "PatchTST-FM-r2(q99)":  (".venv-patchtstfm", "C", {}),

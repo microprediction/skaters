@@ -2098,6 +2098,59 @@ def cisco_dists(ch, h=1):
         print(f"  cisco failed: {e}", flush=True); return None
 
 
+# Bantham (digiLab, 2026-12-04), 1.2M and 4.7M parameters, Apache-2.0, served as ONNX
+# graphs (package bantham 0.1.0: numpy and onnxruntime only; bantham_requirements.lock).
+# Trained on engineering and physical series, physics simulations and synthetic
+# priors, "not on the public benchmark collections" (README). It emits a quantile lane
+# at 11 levels and a lane of joint sample paths; the arm scores the quantile lane and
+# skips the paths (num_paths=0). The default graph carries the pre-trained guide
+# ("Bayesian Guiding"). Floors and ceilings are left unset: the series are signed
+# changes. Weights pinned to BANTHAM_REVISIONS.
+BANTHAM_LEVELS = [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95]
+BANTHAM_REVISIONS = {"1.2M": "b78b63763d895a18d15eade907766283a4a71e32",
+                     "4.7M": "19c45c4eabe4791f11d5d9f6bac91e956909b46a"}
+_bantham = {}
+
+
+def bantham_quantiles_from_contexts(contexts, h=1, size="1.2M"):
+    """Bantham's 11 native quantiles at horizon ``h``, shape (n, 11) at BANTHAM_LEVELS."""
+    from bantham import Forecaster
+    values = np.ascontiguousarray(contexts, dtype=np.float64)
+    if values.ndim != 2 or values.shape[1] < 1:
+        raise ValueError("contexts must be a nonempty two-dimensional array")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("contexts contain nonfinite values")
+    if size not in _bantham:
+        _bantham[size] = Forecaster.from_pretrained(f"digiLab-ai/bantham-{size}",
+                                                    revision=BANTHAM_REVISIONS[size])
+    fc = _bantham[size].forecast(values, prediction_length=h, num_paths=0)
+    levels = [round(float(q), 4) for q in getattr(fc, "quantile_levels", BANTHAM_LEVELS)]
+    if levels != BANTHAM_LEVELS:
+        raise ValueError(f"unexpected Bantham quantile levels: {levels}")
+    q = np.asarray(fc.quantiles, dtype=float)              # (B, V, H, 11)
+    if q.shape != (len(values), 1, h, len(BANTHAM_LEVELS)):
+        raise ValueError(f"unexpected Bantham forecast shape {q.shape}")
+    quantiles = q[:, 0, h - 1, :]
+    if not np.all(np.isfinite(quantiles)):
+        raise ValueError("Bantham produced nonfinite quantiles")
+    return np.sort(quantiles, axis=1)                     # rearrangement, as for Chronos-2
+
+
+def bantham_dists(ch, h=1, size="1.2M"):
+    """Bantham's 11 native levels through the fixed-bandwidth reconstruction."""
+    try:
+        source = np.asarray(ch if h == 1 else ch[:len(ch) - (h - 1)], dtype=np.float64)
+        # the windows fs._ctx_batch builds, without torch (Bantham needs only numpy)
+        n = len(source)
+        contexts = np.stack([source[t - fs.CTX:t] for t in range(n - fs.TEST, n)])
+        quantiles = bantham_quantiles_from_contexts(contexts, h=h, size=size)
+        spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
+        return [fixed_bandwidth_quantile_dist(BANTHAM_LEVELS, row, spacing_multiplier=spacing)
+                for row in quantiles]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  bantham failed: {e}", flush=True); return None
+
+
 # PathFM (Caltech and AWS, 2026-10; arXiv 2610.22358), a flow-matching
 # generative head on Chronos-2 plumbing that draws whole sample paths. 300M;
 # weights CC-BY-NC-4.0 (attribution, non-commercial), code CC-BY-NC-4.0 with
@@ -4126,6 +4179,9 @@ def make_registry(h=1):
         "EXAONE-Finance-1.0(q21)": lambda ch: exaone_dists(ch, h, "q21"),
         # Cisco Time Series Model 1.5: its 15 native levels
         "CiscoTSM-1.5(q15)": lambda ch: cisco_dists(ch, h),
+        # Bantham (digiLab): its 11 native quantile levels
+        "Bantham-1.2M(q11)": lambda ch: bantham_dists(ch, h, "1.2M"),
+        "Bantham-4.7M(q11)": lambda ch: bantham_dists(ch, h, "4.7M"),
         # PathFM 300M (Caltech and AWS): sample paths, as a KDE (as Sundial) and as 21 sample quantiles
         "PathFM-300M":      lambda ch: pathfm_dists(ch, h, "kde"),
         "PathFM-300M(q21)": lambda ch: pathfm_dists(ch, h, "q21"),
