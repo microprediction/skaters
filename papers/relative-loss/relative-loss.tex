@@ -1,0 +1,623 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,tabularx,array}
+\usepackage[round,authoryear]{natbib}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,
+  urlcolor=blue!45!black,pdftitle={When Is Relative Error Appropriate?},
+  pdfauthor={Peter Cotton}}
+\setlength{\emergencystretch}{2em}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}[proposition]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[proposition]{Remark}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\ind}{\mathbf{1}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator{\Med}{Med}
+\DeclareMathOperator{\LM}{LM}
+
+\title{When Is Relative Error Appropriate?\\
+\large MAPE, Measurement Scales, and Generalized Distances}
+\author{Peter Cotton}
+\date{Technical note --- December 4, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The mean absolute percentage error (MAPE) is a coherent objective when the cost
+of a miss is linear in its size relative to the realized outcome. Its suitability
+depends on that interpretation, the forecast target, and the behavior of outcomes
+near zero. We place this choice within a broader family of losses obtained by
+combining a distance, a reference scale, and a penalty. Scale invariance alone
+identifies all functions of the forecast-to-outcome ratio; it selects MAPE only
+after an absolute-error form has been imposed. A complementary construction
+integrates a local scale field to obtain a genuine distance. For the relative
+scale field, this yields absolute log error, which agrees with MAPE locally but
+differs for finite errors. We distinguish coordinate changes from changes in
+objectives, derive the population forecasts elicited by several relative losses,
+and state practical conditions for choosing among them. The note synthesizes
+established results and elementary consequences, and complements work on the
+statistical consistency of regression under a specified MAPE objective.
+\end{abstract}
+
+\section{The decision that precedes the metric}
+\label{sec:decision}
+
+Let $Y$ be an outcome, $X$ the information available when forecasting, and $a$ a
+point forecast. A loss $L(a,y)$ specifies the decision problem
+\begin{equation}
+  a^*(x)\in\argmin_a \E[L(a,Y)\mid X=x].
+  \label{eq:bayes}
+\end{equation}
+The target in \eqref{eq:bayes} depends on the loss. When the respective expected
+losses are finite, squared error elicits the conditional arithmetic mean and
+absolute error elicits a conditional median.
+The choice between them already makes a statement about what errors cost.
+Evaluating a forecast against a different target can therefore produce
+misleading conclusions \citep{gneiting2011point}.
+
+For positive outcomes, the per-observation absolute percentage loss is
+\begin{equation}
+  L_{\mathrm{APE}}(a,y)=\frac{|a-y|}{y},\qquad y>0.
+  \label{eq:ape}
+\end{equation}
+MAPE is its empirical average; the conventional factor of $100$ is omitted
+throughout. We use ``MAPE objective'' for either the empirical average or its
+population counterpart, as appropriate. Except when discussing the boundary
+$a=0$, scalar predictions and outcomes are strictly positive.
+
+A forecast that minimizes MAPE need not estimate the arithmetic mean. That fact
+establishes a mismatch if the mean was requested. It does not, by itself, decide
+whether MAPE expresses the intended cost. Conversely, dimensionlessness and
+ease of interpretation do not establish that it does. We need to identify the
+structure that makes a relative miss consequential and then identify the action
+the resulting loss rewards.
+
+This note separates three choices: the geometry of a discrepancy, the reference
+scale against which it is judged, and the penalty applied to its magnitude.
+Its characterizations are elementary instances of existing invariance and
+decision theory, rather than claims of new uniqueness results.
+
+\section{Replacing absolute error by a general distance}
+\label{sec:general}
+
+Let $Y$ be a random element of a metric space $(\mathcal Y,d)$, let
+$s:\mathcal Y\to(0,\infty)$ be a
+measurable reference scale measured in the same units as $d$, and let
+$\rho:[0,\infty)\to[0,\infty)$ be nondecreasing with $\rho(0)=0$. A general
+relative loss is
+\begin{equation}
+  L_{d,s,\rho}(a,y)=\rho\!\left(\frac{d(a,y)}{s(y)}\right).
+  \label{eq:general}
+\end{equation}
+MAPE is the choice $d(a,y)=|a-y|$, $s(y)=y$, and $\rho(t)=t$.
+Replacing $\rho(t)$ by $t^2$ gives squared percentage loss, with denominator
+$y^2$. Replacing $d$ by a vector norm, a geodesic distance, or a distance between
+distributions changes what counts as a miss. Such choices still require a
+substantive reference scale; normalization is not supplied by the word
+``distance.''
+
+If there is a meaningful origin $o\in\mathcal Y$, one possibility is
+$s(y)=d(y,o)$, on the domain excluding $o$. In a normed space this gives
+\begin{equation}
+  L(a,y)=\rho\!\left(\frac{\|a-y\|}{\|y\|}\right),\qquad y\ne0.
+  \label{eq:norm}
+\end{equation}
+For vector outcomes, the norm must already express how errors in different
+components compare. A common multiplication of all components is different
+from changing the units of one component.
+
+\begin{proposition}[Compatible normalization]
+Suppose a scale transformation $T_c$ satisfies
+\[
+ d(T_ca,T_cy)=c\,d(a,y),\qquad s(T_cy)=c\,s(y),\qquad c>0.
+\]
+Then \eqref{eq:general} is invariant under $T_c$. More generally, a discrepancy
+$D$ homogeneous of degree $q$ can be normalized by $N(y)>0$ of the same degree:
+if $D(T_ca,T_cy)=c^qD(a,y)$ and $N(T_cy)=c^qN(y)$, then
+$\rho(D(a,y)/N(y))$ is invariant.
+\end{proposition}
+\begin{proof}
+The common scale factor cancels inside $\rho$.
+\end{proof}
+
+A squared distance is a permissible discrepancy $D$, although it generally is
+not itself a metric. Nor must the normalized loss be a metric. In particular,
+$L_{\mathrm{APE}}(4,1)=3$, whereas
+$L_{\mathrm{APE}}(4,2)+L_{\mathrm{APE}}(2,1)=2$. MAPE fails the triangle
+inequality as well as symmetry under exchanging prediction and outcome.
+Loss functions need neither property unless the application calls for it.
+
+For the power choice $\rho(t)=t^p$, $p>0$, the corresponding population target
+has a useful interpretation. Write $P$ for the law of $Y$. If
+\begin{equation}
+ c_p=\E[s(Y)^{-p}]\in(0,\infty),\qquad
+ \frac{dQ_p}{dP}(y)=\frac{s(y)^{-p}}{c_p},
+ \label{eq:tilt}
+\end{equation}
+then
+\begin{equation}
+ \E\!\left[\frac{d(a,Y)^p}{s(Y)^p}\right]
+   =c_p\E_{Q_p}[d(a,Y)^p].
+ \label{eq:frechet}
+\end{equation}
+Thus the target is a Fr\'echet $p$-center under a reweighted distribution:
+outcomes with smaller reference scales receive greater weight. The metric-space
+view connects to Fr\'echet regression \citep{petersen2019frechet}; the
+outcome-normalized weighting in \eqref{eq:tilt} is an additional choice.
+Existence of a minimizer and finiteness of its objective still require conditions
+on the metric space and the distribution. The simple reweighting identity does
+not extend to every nonlinear $\rho$.
+
+\section{What scale invariance determines}
+\label{sec:invariance}
+
+For positive scalars, invariance under a common change of units means
+\begin{equation}
+ L(ca,cy)=L(a,y),\qquad a,y,c>0.
+ \label{eq:scaleinv}
+\end{equation}
+
+\begin{proposition}[Ratio representation]
+\label{prop:ratio}
+Condition \eqref{eq:scaleinv} holds if and only if there is a function $\phi$
+such that
+\begin{equation}
+ L(a,y)=\phi(a/y)=\psi\!\left(\log(a/y)\right),
+ \qquad \psi(z)=\phi(e^z).
+ \label{eq:ratio}
+\end{equation}
+Here and below, a logarithm of an individual dimensional quantity uses a fixed
+reference unit; logarithms of ratios are dimensionless.
+\end{proposition}
+\begin{proof}
+Set $c=1/y$ in \eqref{eq:scaleinv} and define $\phi(r)=L(r,1)$.
+Conversely, a common multiplication leaves $a/y$ unchanged.
+\end{proof}
+
+This standard reduction is explicit in the proof of the scale-invariance lemma
+of \citet{mozgunov2019loss}. Their full lemma additionally imposes symmetry
+under reciprocal ratios, which MAPE does not satisfy.
+
+\begin{corollary}[Weighted power errors]
+\label{cor:power}
+Fix $p>0$. Within the class $L(a,y)=w(y)|a-y|^p$ with $w(y)>0$,
+scale invariance holds exactly when $w(y)=K/y^p$ for a constant $K>0$.
+\end{corollary}
+\begin{proof}
+For $a\ne y$, invariance gives $c^pw(cy)=w(y)$. Taking $y=1$
+gives the stated form, and substitution verifies the converse.
+\end{proof}
+
+MAPE is the $p=1$ case. Scale invariance explains its denominator once linear
+absolute error in the original coordinate has been chosen. Asymmetric linear
+costs lead equally naturally to
+\begin{equation}
+ L(a,y)=K_+\frac{(a-y)_+}{y}
+       +K_-\frac{(y-a)_+}{y},\qquad K_+,K_->0,
+ \label{eq:asym}
+\end{equation}
+where $(u)_+=\max(u,0)$. Symmetry of these two slopes is another assumption.
+
+Writing $z=\log(a/y)$ makes the remaining freedom explicit.
+Table~\ref{tab:family} gives several established choices. All are invariant
+under changing units, yet they assign different costs to the same miss.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{lll}
+\toprule
+Loss & $L(a,y)$ & $\psi(z)$ \\
+\midrule
+Absolute percentage & $|a-y|/y$ & $|e^z-1|$ \\
+Squared percentage & $(a-y)^2/y^2$ & $(e^z-1)^2$ \\
+Absolute log ratio & $|\log(a/y)|$ & $|z|$ \\
+Squared log ratio & $\{\log(a/y)\}^2$ & $z^2$ \\
+Least product relative error & $(a-y)^2/(ay)$ & $2\cosh z-2$ \\
+QLIKE & $y/a-\log(y/a)-1$ & $e^{-z}+z-1$ \\
+\bottomrule
+\end{tabular}
+\caption{A family of relative losses. QLIKE is written in the orientation
+that elicits the arithmetic mean.}
+\label{tab:family}
+\end{table}
+
+An even $\psi$ gives equal penalties to the reciprocal errors $a=ry$ and
+$a=y/r$. MAPE instead gives equal penalties to $a=y+\delta$ and
+$a=y-\delta$ when $0<\delta<y$. Doubling and halving the truth cost $1$ and
+$1/2$ under MAPE, and both cost $\log2$ under absolute log error. These are
+different notions of an equally serious error.
+
+The general relative-error criterion of \citet[Section~3]{chen2016relative}
+already includes objectives of the form
+\begin{equation}
+ g\!\left(\frac{|y-a|}{y},\frac{|y-a|}{a}\right).
+ \label{eq:chen}
+\end{equation}
+Taking the sum gives their least absolute relative error criterion, and taking
+the product gives least product relative error. The specialization $g(u,v)=u$
+recovers MAPE algebraically. Their regression theory also requires appropriate
+regularity and error-centering conditions; inclusion in the formula alone does
+not establish those conditions.
+
+\section{Measurement coordinates and changes of objective}
+\label{sec:coordinates}
+
+The coordinate in which an outcome is reported need not be the coordinate in
+which error matters. Physical reporting scales supply familiar examples:
+power levels use logarithms of power ratios \citep[Section~8.7]{nist811}, while
+pH is defined through the negative base-ten logarithm of hydrogen-ion activity
+\citep{iupacph}. A squared error in a logarithmic coordinate expresses a
+different preference from squared error in the original positive quantity.
+These examples motivate asking which structure matters. They do not establish
+that all monotone regraduations preserve physical costs.
+
+The classical distinction between ordinal, interval, and ratio scales makes
+this issue explicit \citep{stevens1946scales}. A choice of origin, units, or
+nonlinear coordinate has different consequences. In particular, the arithmetic
+mean is equivariant under affine changes:
+\[
+ \E[cY+b]=c\E[Y]+b.
+\]
+It has no general equivariance under nonlinear transformations. If $Y$ equals
+$1$ or $100$ with equal probability, minimizing squared error in $Y$ gives
+$50.5$, while minimizing squared error in $\log Y$ and transforming back gives
+$10$. The observations contain the same information; the two objectives value
+errors differently.
+
+Three operations should therefore be kept distinct.
+
+\paragraph{Transporting a fixed decision problem.}
+For a measurable bijection $h$ with measurable inverse, define
+\begin{equation}
+ \widetilde L(b,z)=L(h^{-1}(b),h^{-1}(z)).
+ \label{eq:transport}
+\end{equation}
+Then $\widetilde L(h(a),h(y))=L(a,y)$. Every loss can be transported this
+way. It is a change of coordinates, with the same costs and corresponding
+optimal actions.
+
+\paragraph{Keeping the same formula.}
+Reusing, for example, squared error after applying $h$ generally changes the
+decision problem. MAPE is unchanged by $h(y)=cy$, but not by an arbitrary
+monotone $h$. Percentage errors also require a meaningful zero: translating a
+scale usually changes them.
+
+\paragraph{Transforming the forecast target.}
+A target can commute with a transformation even when its usual loss values do
+not. Median sets commute with strictly increasing continuous bijections, for
+example. Equivariance of a target, invariance of numerical loss values, and
+invariance of score differences are separate requirements; the last is studied
+systematically by \citet{fissler2019equivariance}.
+
+There is a sharp limit to asking for complete coordinate freedom.
+
+\begin{proposition}[Arbitrary monotone invariance]
+\label{prop:monotone}
+On an open interval, suppose $L(h(a),h(y))=L(a,y)$ for every strictly
+increasing bijection $h$ of the interval onto itself. Then $L$ is constant on
+each of the sets $a<y$, $a=y$, and $a>y$. If $L(y,y)=0$ and $L$ is continuous
+at the diagonal, then $L$ is identically zero.
+\end{proposition}
+\begin{proof}
+An increasing bijection can map any ordered pair of distinct points to any
+other pair with the same ordering. Invariance therefore gives the two
+off-diagonal constants, and transitivity on individual points gives the
+diagonal constant. Letting either off-diagonal pair approach equality proves
+the final claim.
+\end{proof}
+
+A useful magnitude-sensitive loss must consequently retain some structure
+beyond order. The language of a ``gauge'' is helpful only if that structure and
+its transformation law are specified.
+
+\section{A local scale field and its integrated distance}
+\label{sec:geometry}
+
+Suppose a continuous positive function $s(u)$ on an interval $I$ specifies
+the local size of a meaningful change. The dimensionless line element is
+$|du|/s(u)$. It defines the distance
+\begin{equation}
+ d_s(a,y)=\left|\int_y^a\frac{du}{s(u)}\right|
+         =|G(a)-G(y)|,
+ \qquad G(t)=\int_{u_0}^t\frac{du}{s(u)},
+ \label{eq:integral}
+\end{equation}
+for an arbitrary $u_0\in I$. Since $G$ is strictly increasing, $d_s$ is a
+metric. One can then choose a loss $\rho(d_s(a,y))$.
+
+There are two different finite-error constructions associated with $s$:
+\begin{equation}
+ e_s(a,y)=\frac{|a-y|}{s(y)},\qquad
+ d_s(a,y)=\left|\int_y^a\frac{du}{s(u)}\right|.
+ \label{eq:two}
+\end{equation}
+The first holds the reference scale fixed at the realized outcome. The second
+accumulates local distance along the interval. Continuity gives
+\begin{equation}
+ d_s(y+\delta,y)=\frac{|\delta|}{s(y)}+o(|\delta|),
+ \qquad \delta\to0.
+ \label{eq:local}
+\end{equation}
+Thus the two agree to first order, without being the same global loss.
+
+For $s(u)=u$ on $(0,\infty)$, the first construction is MAPE and the second is
+\begin{equation}
+ d_s(a,y)=|\log(a/y)|.
+ \label{eq:logdistance}
+\end{equation}
+There is also an exact normalization identity:
+\begin{equation}
+ |\log(a/y)|=\frac{|a-y|}{\LM(a,y)},\qquad
+ \LM(a,y)=\frac{a-y}{\log a-\log y},\quad \LM(y,y)=y.
+ \label{eq:logmean}
+\end{equation}
+The logarithmic mean $\LM$ replaces the single endpoint in the denominator.
+This identity and the characterization of additive signed relative changes
+through $H(rs)=H(r)+H(s)$ belong to the established theory of relative change
+\citep{tornqvist1985relative}. Under continuity, that functional equation gives
+$H(r)=k\log r$.
+
+\begin{proposition}[The invariant length metric]
+\label{prop:length}
+Among the distances \eqref{eq:integral} on $(0,\infty)$, exact scale invariance
+$d_s(ca,cy)=d_s(a,y)$ holds if and only if $s(u)=ku$ for a constant $k>0$.
+The corresponding distance is $k^{-1}|\log(a/y)|$.
+\end{proposition}
+\begin{proof}
+Take $a>y$ and differentiate the invariance identity with respect to $a$.
+The fundamental theorem of calculus gives $c/s(ca)=1/s(a)$.
+Hence $s(ca)=cs(a)$ for every $a,c>0$, which forces $s(u)=s(1)u$.
+Substitution proves the converse.
+\end{proof}
+
+This is the precise boundary of the geometric argument. An invariant relative
+ruler, integrated as length, gives log distance. MAPE uses that ruler at one
+endpoint and assumes a linear cost for the resulting finite displacement.
+
+\paragraph{Coordinate covariance.}
+For a $C^1$ monotone diffeomorphism $v=h(u)$ with nonzero derivative, transform
+the scale field by
+\begin{equation}
+ \widetilde s(h(u))=|h'(u)|s(u).
+ \label{eq:field}
+\end{equation}
+Then $|dv|/\widetilde s(v)=|du|/s(u)$, so the integrated distances agree in
+both coordinates. Holding the same formula for $s$ after a nonlinear
+transformation would generally introduce a different geometry.
+
+\paragraph{Choosing the field.}
+A local noise or tolerance model can motivate $s$. A constant field yields
+ordinary distance. A field proportional to $u$ yields log distance; one
+proportional to $\sqrt{u}$ yields a distance proportional to
+$|\sqrt a-\sqrt y|$. For a response with local variance $V(\mu)$, the
+delta-method variance-stabilizing choice is $G'(\mu)\propto
+1/\sqrt{V(\mu)}$. This connects mean--variance structure to the field
+$s(\mu)\propto\sqrt{V(\mu)}$, subject to the local approximation's accuracy
+\citep{bosse2023transformed}. Neither a variance model nor a change of
+coordinate alone chooses the penalty $\rho$ or the decision maker's costs.
+
+\section{The forecasts that relative losses reward}
+\label{sec:targets}
+
+For MAPE, \eqref{eq:tilt} specializes to
+\begin{equation}
+ C=\E[Y^{-1}]<\infty,\qquad
+ dQ(y)=\frac{y^{-1}}{C}\,dP(y),\qquad
+ \E\frac{|a-Y|}{Y}=C\E_Q|a-Y|.
+ \label{eq:mapetarget}
+\end{equation}
+Its minimizers are therefore the medians of $Q$. In terms of $P$, a minimizer
+satisfies
+\begin{equation}
+ \E[Y^{-1}\ind\{Y<a\}]\le C/2,
+ \qquad
+ \E[Y^{-1}\ind\{Y>a\}]\le C/2.
+ \label{eq:weightedmedian}
+\end{equation}
+This is an instance of the outcome-weighting principle in
+\citet[Theorem~2.7]{gneiting2011point}. The same reasoning applies to a
+conditional predictive law at a fixed $x$.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.45}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Objective & Optimal forecast & Sufficient finite moments \\
+\midrule
+MAPE & $\Med(Q)$, $dQ\propto y^{-1}dP$ & $\E[Y^{-1}]$ \\
+Squared percentage & $\E[Y^{-1}]/\E[Y^{-2}]$ & $\E[Y^{-2}]$ \\
+Absolute log ratio & $\Med(P)$ & $\E|\log Y|$ \\
+Squared log ratio & $\exp(\E\log Y)$ & $\E[(\log Y)^2]$ \\
+Least product relative error & $\sqrt{\E Y/\E[Y^{-1}]}$ & $\E Y$, $\E[Y^{-1}]$ \\
+QLIKE & $\E Y$ & $\E Y$, $\E|\log Y|$ \\
+\bottomrule
+\end{tabularx}
+\caption{Population targets of the losses in Table~\ref{tab:family}.
+Median entries denote sets when the minimizer is not unique. Conditions are
+sufficient for finite expected loss at every fixed positive forecast.}
+\label{tab:targets}
+\end{table}
+
+The smooth cases in Table~\ref{tab:targets} follow directly by minimizing
+their expected losses. Squared percentage loss has risk
+$a^2\E[Y^{-2}]-2a\E[Y^{-1}]+1$; product relative loss has risk
+$a\E[Y^{-1}]+a^{-1}\E Y-2$. For squared log loss, minimize a quadratic in
+$\log a$, obtaining the geometric mean \citep{tofallis2015relative}.
+For QLIKE, the derivative of the risk is
+\begin{equation}
+ \frac{d}{da}\E\!\left[\frac{Y}{a}-\log\frac{Y}{a}-1\right]
+ =\frac{a-\E Y}{a^2}.
+ \label{eq:qlike}
+\end{equation}
+It is negative below $\E Y$ and positive above it. QLIKE therefore shows
+explicitly that scale invariance and elicitation of the arithmetic mean are
+compatible \citep{gneiting2011point}. Reversing the ratio in QLIKE changes
+the target to the harmonic mean, $1/\E[Y^{-1}]$, under corresponding moment
+conditions.
+
+\paragraph{One multiplicative model, several correct actions.}
+Let $Y=e^Z$ with $Z\sim N(\mu,\sigma^2)$, $\sigma>0$. Weighting the density
+of $Z$ by $e^{-Z}$ shifts its normal mean to $\mu-\sigma^2$. Combining this
+observation with the lognormal moment formula gives
+\begin{align}
+ a^*_{\mathrm{MAPE}}&=e^{\mu-\sigma^2}, &
+ a^*_{\mathrm{MSPE}}&=e^{\mu-3\sigma^2/2},\nonumber\\
+ a^*_{\mathrm{abs\ log}}=a^*_{\mathrm{sq\ log}}
+   =a^*_{\mathrm{LPRE}}&=e^\mu, &
+ a^*_{\mathrm{QLIKE}}&=e^{\mu+\sigma^2/2}.
+ \label{eq:lognormal}
+\end{align}
+For $\mu=0$ and $\sigma=1$, MAPE selects approximately $0.368$, squared
+percentage loss $0.223$, the log losses and LPRE $1$, and QLIKE $1.649$.
+The data-generating distribution is the same in every case, and all the losses
+are invariant under a common change of units. Calling one forecast ``too low''
+requires specifying which target or cost was intended.
+
+\paragraph{A realized denominator is a modeling choice.}
+Suppose instead that a positive reference scale $b(x)$ is known when the
+forecast is made. For each fixed $x$ with $\E[Y\mid X=x]<\infty$,
+\begin{equation}
+ \argmin_a \E\!\left[\frac{|a-Y|}{b(x)}\,\middle|\,X=x\right]
+ =\Med(Y\mid X=x).
+ \label{eq:exante}
+\end{equation}
+This denominator does not reweight outcomes within the conditional law.
+It may still change the best compromise within a restricted or regularized
+model class, because it changes the weights of different $x$ values.
+An error relative to installed capacity, a contracted quantity, or a fixed
+measurement tolerance therefore expresses a different objective from an
+error relative to the eventual realization.
+
+\section{When MAPE is an appropriate objective}
+\label{sec:when}
+
+An affirmative case for MAPE consists of the following substantive choices.
+The outcome has a meaningful zero, is strictly positive on the evaluation
+domain, and its relative size is relevant.
+Each case's cost is proportional to its absolute miss as a fraction of that
+case's realized outcome. Equal upward and downward absolute misses around a
+fixed truth have equal cost. Cases are averaged with the intended weights.
+Finally, the predictive distribution makes the expected loss meaningful.
+Under these assumptions, \eqref{eq:ape} is precisely the stipulated cost, and
+Corollary~\ref{cor:power} supplies its unit-invariant form.
+
+For example, an evaluator might deliberately give each positive-volume case
+the same weight and charge linearly for the fraction of its realized volume
+missed. A miss of $5$ on a realization of $100$ then has the same cost as a miss
+of $50$ on $1000$. If the actual concern is total units missed across cases,
+or error relative to capacity fixed in advance, that rationale changes.
+Thus the denominator and the averaging measure deserve the same attention as
+the numerator.
+
+\paragraph{Multiplicative noise is insufficient by itself.}
+Writing $Y=m(X)\varepsilon$, with $m(X)>0$ and $\varepsilon>0$, does not
+identify which center $m(X)$ denotes. At a fixed $x$ with
+$\E[\varepsilon^{-1}\mid X=x]<\infty$, MAPE makes $m(x)$ optimal exactly when
+$1$ is an inverse-error-weighted median of $\varepsilon\mid X=x$.
+With no conditional mass at $\varepsilon=1$, this becomes
+\begin{equation}
+ \E\!\left[\varepsilon^{-1}\operatorname{sign}(1-\varepsilon)
+       \mid X=x\right]=0.
+ \label{eq:centering}
+\end{equation}
+Mean-one, median-one, and mean-log-zero noise are different normalizations.
+The model's multiplicative form motivates relative comparisons, while its
+centering and the loss together determine what is estimated.
+
+\paragraph{Positive outcomes can still approach zero too often.}
+For any $a>0$,
+\begin{equation}
+ \frac{a}{Y}-1\le\frac{|a-Y|}{Y}\le\frac{a}{Y}+1.
+ \label{eq:inversebound}
+\end{equation}
+Consequently, if $Y>0$ almost surely and $\E[Y^{-1}]=\infty$, every fixed
+positive prediction has infinite expected MAPE. The uniform distribution on
+$(0,1)$ is already an example. If zero predictions are allowed, $a=0$ has
+loss $1$ for every positive realization. Absence of an atom at zero is therefore
+insufficient. In regression this issue must be considered for the conditional
+laws and for the overall risk of the fitted rule.
+
+An observed zero makes ordinary MAPE undefined. Replacing $y$ by
+$\max(y,\epsilon)$ specifies a different loss, and the threshold must transform
+with the measurement units if scale invariance is desired. Such a modification
+can be sensible, but its reference scale and resulting target need their own
+interpretation.
+
+\paragraph{When the alternatives fit better.}
+If equal multiplicative factors in either direction should have equal cost,
+choose an even penalty in log-ratio coordinates. If accumulated local relative
+distance is the intended geometry, use \eqref{eq:logdistance}. If the arithmetic
+mean is the intended report, use a mean-consistent loss, possibly the
+scale-invariant QLIKE. If the task concerns a full predictive distribution,
+evaluate that distribution with an appropriate proper score and derive a point
+action from the downstream loss. These choices address different uses of a
+forecast; none follows solely from having positive data.
+
+\section{Relation to MAPE regression theory and to \texttt{skaters}}
+\label{sec:context}
+
+\citet{demyttenaere2016mape}, also available as
+\href{https://arxiv.org/abs/1605.02541}{arXiv:1605.02541}, study regression after MAPE
+has been chosen as the objective. They develop its weighted-absolute-error
+representation and empirical-risk consistency theory. Their main consistency
+result assumes independent observations, outcomes bounded away from zero,
+appropriate approximation properties, and controlled growth of model-class
+complexity. It does not by itself justify MAPE for a particular scientific or
+operational task, or establish consistency for arbitrary dependent time series.
+
+The present note addresses the preceding choice. Its scalar invariance
+argument is a specialization of the framework discussed by
+\citet{mozgunov2019loss}; its outcome weighting is standard decision theory;
+and its log geometry connects to the relative-change literature. The general
+criterion of \citet{chen2016relative} is an existing regression counterpart
+to the scalar loss family. \citet{bosse2023transformed} provide an applied
+precedent for selecting a forecast-evaluation coordinate using relative errors,
+growth dynamics, and variance stabilization. The contribution here is to put
+these ideas together so that the assumptions behind a choice are visible.
+
+\paragraph{Probabilistic forecasts and transport.}
+A full predictive law avoids the intrinsic choice of a point center. Under a
+fixed measurable bijection $h$ with measurable inverse, $P$ transports uniquely
+to the law $h_{\#}P$ of $h(Y)$, and can be recovered without information loss.
+A strictly proper score on the transformed laws still targets the transported
+truth, when the relevant expected scores exist. For densities transported
+through a $C^1$ diffeomorphism, the negative log score additionally satisfies
+\begin{equation}
+ -\log\widetilde q(h(y))=-\log q(y)+\log|h'(y)|.
+ \label{eq:logscoretransport}
+\end{equation}
+The last term is the same for every forecast subjected to the same $h$, so
+log-score differences are invariant. Reusing CRPS after a nonlinear change of
+coordinate can instead change rankings among imperfect forecasts while
+preserving propriety \citep{bosse2023transformed}.
+
+The practical choices remain relevant when restricted model families,
+regularization, or numerical approximations are not transported exactly, or
+when a point action must be extracted. For a distributional forecasting library
+such as \texttt{skaters}, estimating a predictive law can therefore be separated
+from deciding how it will be used. Given positive support and the requisite
+moments, different users can extract its inverse-outcome-weighted median,
+ordinary median, geometric mean, or arithmetic mean according to their costs.
+
+The practical order is to specify what comparisons the measurement scale
+supports, choose a discrepancy and reference scale, state the cost of finite
+errors, and identify the resulting population target. MAPE has a defensible
+place in that sequence. Its justification comes from those choices, rather
+than from scale invariance alone.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}
