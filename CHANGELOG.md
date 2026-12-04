@@ -12,6 +12,29 @@
   with `state["ready"]` False until the window is full. A
   conditioning feature with no inverse, not a conjugate transform, and not in
   laplace's pool.
+- Rust and `skaters.torch` read and write the canonical state layout, so a
+  checkpoint from any port resumes in any other. Rust gains a `State` trait
+  (`state_to_json`, `load_state`) on every skater; `skaters-fast` writes the
+  canonical layout and still reads its old serde format, and `Granger` gains
+  `state_json`/`from_state_json`. `skaters.torch` exports `state_to_json`,
+  `state_from_json` and `assert_plain_state`; its state lost its deques and
+  sets and has Python's keys. `parity/gen_resume.py` checkpoints every parity
+  scenario at t = 60, 250 and 530, and Rust and torch resume them and match
+  Python's next 20 predictives to 1e-6; Python resumes their checkpoints
+  likewise (`parity/check_resume.py`, `tests/test_rust_resume.py`,
+  `tests/test_torch_resume.py`).
+- Rust and `skaters.torch` cover the rest of the Python API except
+  `mahalanobis` and `zbank`: `homogenize` (with `homogenize_candidates` and
+  `HomogenizedDist`), `residual_transform` (with `ResidualDiagnostics` and
+  `CorrectedDist`), `dantzig`, the terminal ensemble's adaptive temperature,
+  `laplace` with a custom terminal leaf, and, in torch, `granger` and the
+  spec helpers. The wrapper scenarios join the main parity block, so JS, Rust
+  and torch all run every scenario.
+- Fix: `SplicedDist.cdf` and `logpdf` read the splice coordinate from erfc sums
+  once the body's tail mass falls below 1e-8, as the quantile already did. The
+  old read went through `0.5 * (1 + erf)` and plateaued in the far tail. Python,
+  Torch, JavaScript and Rust share the change. Laplace's k=1 signatures are
+  unchanged.
 - Skater state is now plain JSON data with one documented layout
   (`docs/STATE.md`), so a Python checkpoint can be written with
   `json.dumps(state_to_json(state))` and read back with `state_from_json`.
@@ -21,7 +44,24 @@
   and `search`/`dantzig` rebuild pool skaters from recipes instead of storing
   closures. Numerics are unchanged. Old Python checkpoints still resume.
   `tests/test_state_json.py` gates every exported skater on an exact JSON resume.
-  The JS, R and Julia ports will adopt the same layout in follow-up work.
+  The JS, R and Julia ports read and write the same layout.
+- The JavaScript port writes the canonical state layout. Its camelCase keys
+  (`tState`, `sState`, `leafState`, `leafPred`, `meanQ`, `phiUsed`) are now
+  `t_state`, `s_state`, `leaf_state`, `leaf_pred`, `mean_q`, `phi_used`, and
+  `terminalLeafEnsemble` state carries `adapt`. `stateFromJSON` renames the old
+  keys on read, so earlier JS checkpoints still resume. A checkpoint written by
+  either port resumes in the other: `tests/test_js_state_resume.py` checkpoints
+  every exported skater JS has at t = 60, 250 and 530 in each direction, holds
+  the next 20 outputs to 1e-6, and requires JS state to have Python's key layout.
+- The JavaScript port covers the rest of the Python API: `homogenize`,
+  `homogenizeCandidates`, `HomogenizedDist`, `residualTransform`,
+  `ResidualDiagnostics`, `CorrectedDist`, `dantzig`, the adaptive temperature of
+  `terminalLeafEnsemble` (`adaptiveTemperature`, `tempRho`, `tempBand`), and
+  `laplace`'s custom terminal `leaf`. Spec `toJson` writes Python's
+  `json.dumps(spec, separators=(",", ":"))` byte for byte, and `specName`
+  formats floats as Python's `%.6g` does (it wrote `ema(0.00001)` for
+  `ema(1e-05)`). Parity vectors gain a `wrapper_scenarios` block for these,
+  which the JS checker reads; the Rust and torch gates do not read it yet.
 - `PushforwardDist` gains `affine`, `shift` and `scale`, so an exact pushforward
   predictive can be wrapped by `standardize`, `seasonal_scale` and the other affine
   transforms. A negative multiplier reflects the inner law so the map stays

@@ -80,6 +80,13 @@
                 <a href="/foundation/timessm.html">TimeSSM</a>
                 <a href="/foundation/kairos.html">Kairos</a>
                 <a href="/foundation/timers1.html">Timer-S1</a>
+                <a href="/foundation/yug.html">Yug</a>
+                <a href="/foundation/tafsut.html">Tafsut</a>
+                <a href="/foundation/patchtstfm.html">PatchTST-FM</a>
+                <a href="/foundation/tabby.html">Tabby</a>
+                <a href="/foundation/citras.html">CITRAS-FM</a>
+                <a href="/foundation/tsicl.html">TS-ICL</a>
+                <a href="/foundation/kumo.html">Kumo Tabular</a>
               </span>
             </span>
           </span>
@@ -114,8 +121,9 @@
       from a log score at the output through every stage.</p>
     <p>It is held to the same parity vectors as the other ports at 1e-6, so a model initialised at the
       reference's values is <code>laplace</code>. This port is the substrate on which <code>granger</code>'s
-      parameters are trained. <code>import skaters</code> does not import torch. Not ported:
-      <code>gaussianize</code>, the covariance estimators and the <code>exact=True</code> pushforward.</p>
+      parameters are trained. <code>import skaters</code> does not import torch. Its state is the
+      canonical JSON layout (<code>skaters.torch.state_to_json</code>), so a checkpoint resumes in Python,
+      Rust or JS. Not ported: the covariance estimators, <code>mahalanobis</code> and <code>zbank</code>.</p>
 
     <h2>Links</h2>
     <table>

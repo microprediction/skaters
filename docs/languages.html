@@ -80,6 +80,13 @@
                 <a href="/foundation/timessm.html">TimeSSM</a>
                 <a href="/foundation/kairos.html">Kairos</a>
                 <a href="/foundation/timers1.html">Timer-S1</a>
+                <a href="/foundation/yug.html">Yug</a>
+                <a href="/foundation/tafsut.html">Tafsut</a>
+                <a href="/foundation/patchtstfm.html">PatchTST-FM</a>
+                <a href="/foundation/tabby.html">Tabby</a>
+                <a href="/foundation/citras.html">CITRAS-FM</a>
+                <a href="/foundation/tsicl.html">TS-ICL</a>
+                <a href="/foundation/kumo.html">Kumo Tabular</a>
               </span>
             </span>
           </span>
@@ -114,8 +121,10 @@
       Every implementation is verified against the Python reference by a
       parity suite: the same fixed series through every scenario, with
       roughly 100,000 distributional probe values required to agree to
-      1e-6 before anything ships. A model trained in one language resumes
-      bit-compatibly in another; the state is pure data.
+      1e-6 before anything ships. The state is plain JSON with one
+      <a href="https://github.com/microprediction/skaters/blob/main/docs/STATE.md">documented layout</a>,
+      so a model trained in one language resumes in another, matching to
+      1e-6.
     </p>
 
     <h2>Python (reference)</h2>
@@ -138,9 +147,12 @@
     <p>
       The library on <code>torch</code> tensors: transforms, leaves,
       ensembles, the lattice projection, the GPD tail splice, the parade,
-      search, <code>laplace</code> and <code>dantzig</code>, in the same
-      arithmetic order as the reference. Not ported: <code>gaussianize</code>,
-      the covariance estimators and the <code>exact=True</code> pushforward.
+      search, <code>laplace</code>, <code>dantzig</code>, <code>flesaker</code>,
+      <code>granger</code>, <code>homogenize</code>, <code>residual_transform</code>
+      and the exact pushforward, in the same arithmetic order as the reference.
+      Its state is the canonical JSON layout, so a checkpoint resumes in any
+      port. Not ported: the covariance estimators, <code>mahalanobis</code> and
+      <code>zbank</code>.
       The continuous hyperparameters of transforms, leaves, ensembles and the
       trunk are <code>nn.Parameter</code>s reachable from
       <code>laplace(k).parameters()</code>; gradients flow from a log score at
