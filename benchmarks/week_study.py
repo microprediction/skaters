@@ -47,6 +47,15 @@ ARM_H = os.environ.get("WEEK_H", "1")   # forecast horizon k (1 = canonical stud
 _HS = os.environ.get("WEEK_HS", "").split()
 HORIZONS = [int(x) for x in _HS] if _HS else [int(ARM_H)]
 MULTI_H = bool(_HS)
+# WEEK_LEADS=K scores leads 1..K in ONE job per (model, corpus) (run_arm ARM_LEADS), into
+# PREDS/h{j}/. Models in ONE_PASS run as their multi-lead arm "name(kK)": one K-step
+# request per origin, which equals the per-lead arm exactly for these models (measured
+# 2026-12-03, tests/test_multilead.py for the indexing). laplace and the classical models
+# are not horizon-self-consistent or have no multi-lead arm, so they run per lead.
+LEADS = int(os.environ.get("WEEK_LEADS", "0"))
+ONE_PASS = {"Chronos-2", "Timestral-209M(q21)", "TimeH2O-v1(wide)", "TiRex(wide)"}
+if LEADS and MULTI_H:
+    raise SystemExit("set WEEK_LEADS or WEEK_HS, not both")
 
 # ---- protocol (uniform across arms so scores are comparable) -------------------
 CTX = os.environ.get("WEEK_CTX", "128")
@@ -256,7 +265,12 @@ def job(name, venv, tier, extra, corpus, cap, k=None):
     """Run one (model, corpus[, horizon]) increment as a subprocess."""
     if k is None:
         k = int(ARM_H)
-    if MULTI_H:
+    method = name
+    if LEADS:
+        out = os.path.join(PREDS, "h{h}", f"{name}__{corpus}.csv")    # run_arm fills {h}
+        if name in ONE_PASS:
+            method = f"{name}(k{LEADS})"
+    elif MULTI_H:
         hdir = os.path.join(PREDS, f"h{k}")
         os.makedirs(hdir, exist_ok=True)
         out = os.path.join(hdir, f"{name}__{corpus}.csv")
@@ -267,10 +281,12 @@ def job(name, venv, tier, extra, corpus, cap, k=None):
     env.update(extra)
     env.update({
         "PYTHONPATH": f"{os.path.join(_ROOT, 'src')}:{_HERE}",
-        "ARM_METHODS": name, "ARM_CORPUS": corpus, "PRED_OUT": out,
+        "ARM_METHODS": method, "ARM_CORPUS": corpus, "PRED_OUT": out,
         "ARM_H": str(k),
         "ARM_MAX": str(cap), "FM_CTX": CTX, "FM_TEST": TEST, "FM_DEVICE": DEVICE,
     })
+    if LEADS:
+        env["ARM_LEADS"] = str(LEADS)
     if name == "TabPFN" and os.environ.get("TABPFN_TOKEN"):
         env["TABPFN_TOKEN"] = os.environ["TABPFN_TOKEN"]
     py = os.path.join(_ROOT, venv, "bin", "python")
