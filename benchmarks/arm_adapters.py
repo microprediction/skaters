@@ -2112,7 +2112,7 @@ BANTHAM_REVISIONS = {"1.2M": "b78b63763d895a18d15eade907766283a4a71e32",
 _bantham = {}
 
 
-def bantham_quantiles_from_contexts(contexts, h=1, size="1.2M"):
+def bantham_quantiles_from_contexts(contexts, h=1, size="1.2M", guided=True):
     """Bantham's 11 native quantiles at horizon ``h``, shape (n, 11) at BANTHAM_LEVELS."""
     from bantham import Forecaster
     values = np.ascontiguousarray(contexts, dtype=np.float64)
@@ -2120,10 +2120,10 @@ def bantham_quantiles_from_contexts(contexts, h=1, size="1.2M"):
         raise ValueError("contexts must be a nonempty two-dimensional array")
     if not np.all(np.isfinite(values)):
         raise ValueError("contexts contain nonfinite values")
-    if size not in _bantham:
-        _bantham[size] = Forecaster.from_pretrained(f"digiLab-ai/bantham-{size}",
+    if (size, guided) not in _bantham:
+        _bantham[(size, guided)] = Forecaster.from_pretrained(f"digiLab-ai/bantham-{size}", guided=guided,
                                                     revision=BANTHAM_REVISIONS[size])
-    fc = _bantham[size].forecast(values, prediction_length=h, num_paths=0)
+    fc = _bantham[(size, guided)].forecast(values, prediction_length=h, num_paths=0)
     levels = [round(float(q), 4) for q in getattr(fc, "quantile_levels", BANTHAM_LEVELS)]
     if levels != BANTHAM_LEVELS:
         raise ValueError(f"unexpected Bantham quantile levels: {levels}")
@@ -2136,14 +2136,14 @@ def bantham_quantiles_from_contexts(contexts, h=1, size="1.2M"):
     return np.sort(quantiles, axis=1)                     # rearrangement, as for Chronos-2
 
 
-def bantham_dists(ch, h=1, size="1.2M"):
+def bantham_dists(ch, h=1, size="1.2M", guided=True):
     """Bantham's 11 native levels through the fixed-bandwidth reconstruction."""
     try:
         source = np.asarray(ch if h == 1 else ch[:len(ch) - (h - 1)], dtype=np.float64)
         # the windows fs._ctx_batch builds, without torch (Bantham needs only numpy)
         n = len(source)
         contexts = np.stack([source[t - fs.CTX:t] for t in range(n - fs.TEST, n)])
-        quantiles = bantham_quantiles_from_contexts(contexts, h=h, size=size)
+        quantiles = bantham_quantiles_from_contexts(contexts, h=h, size=size, guided=guided)
         spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
         return [fixed_bandwidth_quantile_dist(BANTHAM_LEVELS, row, spacing_multiplier=spacing)
                 for row in quantiles]
@@ -4182,6 +4182,7 @@ def make_registry(h=1):
         # Bantham (digiLab): its 11 native quantile levels
         "Bantham-1.2M(q11)": lambda ch: bantham_dists(ch, h, "1.2M"),
         "Bantham-4.7M(q11)": lambda ch: bantham_dists(ch, h, "4.7M"),
+        "Bantham-4.7M-backbone(q11)": lambda ch: bantham_dists(ch, h, "4.7M", guided=False),   # the graph without its guide
         # PathFM 300M (Caltech and AWS): sample paths, as a KDE (as Sundial) and as 21 sample quantiles
         "PathFM-300M":      lambda ch: pathfm_dists(ch, h, "kde"),
         "PathFM-300M(q21)": lambda ch: pathfm_dists(ch, h, "q21"),
