@@ -2151,6 +2151,58 @@ def bantham_dists(ch, h=1, size="1.2M", guided=True):
         print(f"  bantham failed: {e}", flush=True); return None
 
 
+# Chronos-3 (Amazon, 2026-12-04; skaters #430), five sizes tiny/mini/small/base/large,
+# Apache-2.0, package chronos-forecasting 3.0.0 (chronos3_requirements.lock; its own venv
+# so the Chronos-2 venv is untouched). Native output: 103 quantile levels from 0.001 to
+# 0.999. Switches stated: univariate input, no covariates, no text; cross_learning off so
+# a row's forecast does not depend on its batch; clip_nonnegative and snap_integers off
+# (signed changes). Vendor defaults kept: symmetric (sign-flip) averaging and context
+# upsampling. Weights pinned to CHRONOS3_REVISIONS.
+CHRONOS3_REVISIONS = {"tiny": "2e83f1493447", "mini": "5cb6b99d5bc3", "small": "807c03969daa",
+                      "base": "82143e8cca06", "large": "7145d9f8c5e2"}
+_chronos3 = {}
+
+
+def chronos3_quantiles_from_contexts(contexts, h=1, size="base", all_steps=False):
+    """Chronos-3's native quantiles at horizon ``h``: ``(levels, (n, Q))``, or with
+    ``all_steps`` the full ``(levels, (n, h, Q))``."""
+    import torch
+    from chronos import Chronos3Pipeline
+    values = np.ascontiguousarray(contexts, dtype=np.float32)
+    if values.ndim != 2 or values.shape[1] < 1:
+        raise ValueError("contexts must be a nonempty two-dimensional array")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("contexts contain nonfinite values")
+    if size not in _chronos3:
+        _chronos3[size] = Chronos3Pipeline.from_pretrained(
+            f"amazon/chronos-3-{size}", revision=CHRONOS3_REVISIONS[size], device_map=DEVICE)
+    pipe = _chronos3[size]
+    levels = [round(float(q), 6) for q in pipe.quantiles]
+    with torch.no_grad():
+        out = pipe.predict(torch.from_numpy(values[:, None, :]), prediction_length=h,
+                           batch_size=int(os.environ.get("CHRONOS3_BATCH", "64")),
+                           cross_learning=False, clip_nonnegative=False, snap_integers=False)
+    full = np.stack([np.asarray(fc, dtype=float)[0].T for fc in out])      # (n, h, Q)
+    if full.shape != (len(values), h, len(levels)):
+        raise ValueError(f"unexpected Chronos-3 forecast shape {full.shape}")
+    if not np.all(np.isfinite(full)):
+        raise ValueError("Chronos-3 produced nonfinite quantiles")
+    full = np.sort(full, axis=2)                          # rearrangement, as for Chronos-2
+    return levels, (full if all_steps else full[:, h - 1, :])
+
+
+def chronos3_dists(ch, h=1, size="base"):
+    """Chronos-3's 103 native levels through the fixed-bandwidth reconstruction."""
+    try:
+        source = ch if h == 1 else ch[:len(ch) - (h - 1)]
+        contexts = np.asarray(fs._ctx_batch(source))
+        levels, quantiles = chronos3_quantiles_from_contexts(contexts, h=h, size=size)
+        spacing = float(os.environ.get("FM_Q_SPACING", "0.5"))
+        return [fixed_bandwidth_quantile_dist(levels, row, spacing_multiplier=spacing) for row in quantiles]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  chronos3 failed: {e}", flush=True); return None
+
+
 # PathFM (Caltech and AWS, 2026-10; arXiv 2610.22358), a flow-matching
 # generative head on Chronos-2 plumbing that draws whole sample paths. 300M;
 # weights CC-BY-NC-4.0 (attribution, non-commercial), code CC-BY-NC-4.0 with
@@ -4183,6 +4235,10 @@ def make_registry(h=1):
         "Bantham-1.2M(q11)": lambda ch: bantham_dists(ch, h, "1.2M"),
         "Bantham-4.7M(q11)": lambda ch: bantham_dists(ch, h, "4.7M"),
         "Bantham-4.7M-backbone(q11)": lambda ch: bantham_dists(ch, h, "4.7M", guided=False),   # the graph without its guide
+        # Chronos-3 (Amazon): its 103 native quantile levels
+        "Chronos-3-base(q103)":  lambda ch: chronos3_dists(ch, h, "base"),
+        "Chronos-3-small(q103)": lambda ch: chronos3_dists(ch, h, "small"),
+        "Chronos-3-large(q103)": lambda ch: chronos3_dists(ch, h, "large"),
         # PathFM 300M (Caltech and AWS): sample paths, as a KDE (as Sundial) and as 21 sample quantiles
         "PathFM-300M":      lambda ch: pathfm_dists(ch, h, "kde"),
         "PathFM-300M(q21)": lambda ch: pathfm_dists(ch, h, "q21"),
