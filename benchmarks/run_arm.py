@@ -138,10 +138,14 @@ def main_leads():
             if all((sid, m) in done[h] for h in outs):
                 continue
             t = time.time()
-            if m in multi:
-                by_lead = multi[m](ch)
-            else:
-                by_lead = {h: per[h][m](ch) for h in outs}
+            try:                                   # one bad series must not end the job
+                if m in multi:
+                    by_lead = multi[m](ch)
+                else:
+                    by_lead = {h: per[h][m](ch) for h in outs}
+            except Exception as e:                 # noqa: BLE001
+                print(f"  {ARM} {j} {sid} {m} failed: {e}", flush=True)
+                continue
             if by_lead is None or any(by_lead.get(h) is None for h in outs):
                 print(f"  {ARM} {j} {sid} {m} failed", flush=True)
                 continue

@@ -356,7 +356,15 @@ def tirex_quantiles_all(contexts, K):
         _tirex = load_model("NX-AI/TiRex", device=DEVICE, backend="torch")
     import torch
     q, _mean = _tirex.forecast(context=torch.as_tensor(contexts), prediction_length=K, output_type="numpy")
-    return _check_all_steps("TiRex", np.asarray(q), len(contexts), K, LEVELS9)
+    q = np.asarray(q, dtype=float)
+    # tirex_dists passes TiRex's deciles to the reconstruction without a crossing check,
+    # so this one-pass twin must not add one (it would reject forecasts the per-lead arm
+    # scores); shape and finiteness are still checked.
+    if q.shape != (len(contexts), K, len(LEVELS9)):
+        raise ValueError(f"unexpected TiRex all-steps shape {q.shape}")
+    if not np.all(np.isfinite(q)):
+        raise ValueError("TiRex produced nonfinite quantiles")
+    return q
 
 
 def laplace_multilead(ch, K, tails="gpd"):
