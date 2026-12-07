@@ -1028,7 +1028,7 @@ def moirai1_native(ch, name="moirai-1.1-R-small"):
 # regular calendar at the panel's frequency (D, W, M or H) ending on a fixed date. History
 # shorter than CTX + 1,092 is left-padded and marked unobserved, as the gluonts pipeline does.
 LAGLLAMA_REVISION = "72dcfc29da106acfe38250a60f4ae29d1e56a3d9"
-_LAGLLAMA_FREQ = {"daily": "D", "weekly": "W", "monthly": "M", "m4-hourly": "H"}
+_LAGLLAMA_FREQ = {"daily": "D", "weekly": "W", "monthly": "M", "m4-hourly": "H", "hourly-mix": "H", "daily-fiscal": "D"}
 _lagllama = {}
 
 

@@ -49,7 +49,18 @@ ARMS = {
     # days. Lines are taken from DTS_START (the October 2021 redesign gave today's
     # line names); a line absent on a statement date is a zero flow that day.
     "daily-fiscal": dict(m=5, gap=None, min_changes=500, test=300),
+    # A mixed hourly panel unlike M4 or GIFT-Eval, all from public sources on a window
+    # after every model's training cutoff (HOURLY_START..HOURLY_END, UTC hours):
+    # NYISO day-ahead and real-time zonal prices, a spread sample of generator-node
+    # prices, zonal load and fuel mix; AEMO regional price and demand (Australia);
+    # Elexon system price, demand and generation by fuel (Great Britain); USGS
+    # streamflow; ASOS airport temperature, wind and pressure (Iowa Environmental
+    # Mesonet). Sub-hourly data is averaged to the hour; a series is kept when it
+    # covers 95% of the hours, and short gaps carry the last value forward.
+    "hourly-mix": dict(m=24, gap=None, min_changes=1000, test=300),
 }
+HOURLY_START = os.environ.get("HOURLY_START", "2026-09-25")
+HOURLY_END = os.environ.get("HOURLY_END", "2026-12-06")
 DTS_START = os.environ.get("DTS_START", "2021-10-01")
 _DTS_API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/"
 NULL_N = int(os.environ.get("NULL_N", 500))       # daily econ series each null copies
@@ -175,6 +186,240 @@ def _iter_dts():
         yield "DTS_TGA_Closing_Balance", "Daily Treasury Statement, Treasury General Account closing balance ($M)", ch
 
 
+# ---- hourly-mix ---------------------------------------------------------------
+def _get(url, binary=False, tries=3):
+    import time
+    for k in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "skaters-benchmark/1.0"})
+            with urllib.request.urlopen(req, timeout=180) as r:
+                b = r.read()
+            return b if binary else b.decode("utf-8", "replace")
+        except Exception:                                 # noqa: BLE001
+            if k == tries - 1:
+                raise
+            time.sleep(2 + 3 * k)
+
+
+def _hour(dt):
+    """UTC hour key 'YYYY-MM-DDTHH' of an aware datetime."""
+    from datetime import timezone
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H")
+
+
+def _hours():
+    from datetime import datetime, timedelta, timezone
+    t = datetime.fromisoformat(HOURLY_START).replace(tzinfo=timezone.utc)
+    end = datetime.fromisoformat(HOURLY_END).replace(tzinfo=timezone.utc)
+    out = []
+    while t < end:
+        out.append(t.strftime("%Y-%m-%dT%H"))
+        t += timedelta(hours=1)
+    return out
+
+
+def _months():
+    from datetime import date as _d
+    y, m = int(HOURLY_START[:4]), int(HOURLY_START[5:7])
+    ey, em = int(HOURLY_END[:4]), int(HOURLY_END[5:7])
+    out = []
+    while (y, m) <= (ey, em):
+        out.append(_d(y, m, 1))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+class _Acc:
+    """Accumulate (sid, hour) -> mean of the sub-hourly values in that hour."""
+    def __init__(self):
+        self.s = collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0, 0]))
+        self.title = {}
+
+    def add(self, sid, title, hour, v):
+        if v is None:
+            return
+        c = self.s[sid][hour]
+        c[0] += v
+        c[1] += 1
+        self.title.setdefault(sid, title)
+
+    def dump(self):
+        return {sid: {"title": self.title[sid], "v": {h: c[0] / c[1] for h, c in by.items()}}
+                for sid, by in self.s.items()}
+
+
+def _nyiso(acc, n_gen=int(os.environ.get("HOURLY_NYISO_GEN", 120))):
+    """NYISO public monthly archives: local time with an EST/EDT column."""
+    import io as _io
+    import zipfile
+    from datetime import datetime, timedelta, timezone
+    off = {"EST": -5, "EDT": -4}
+
+    def stamp(ts, tz):
+        d = datetime.strptime(ts, "%m/%d/%Y %H:%M:%S" if ts.count(":") == 2 else "%m/%d/%Y %H:%M")
+        return d.replace(tzinfo=timezone(timedelta(hours=off.get(tz, -5))))
+
+    gens = None
+    for m in _months():
+        # zonal prices carry no zone column: Eastern prevailing time, hour-beginning
+        # (day-ahead) or 5-minute (real-time, averaged to the hour)
+        for kind, label in (("damlbmp_zone", "day-ahead"), ("rtlbmp_zone", "real-time")):
+            raw = _get(f"https://mis.nyiso.com/public/csv/{kind.split('_')[0]}/{m:%Y%m}01{kind}_csv.zip", binary=True)
+            zf = zipfile.ZipFile(_io.BytesIO(raw))
+            for name in sorted(zf.namelist()):
+                day = datetime.strptime(name[:8], "%Y%m%d")
+                for r in csv.DictReader(_io.TextIOWrapper(zf.open(name), encoding="utf-8")):
+                    d = datetime.strptime(r["Time Stamp"], "%m/%d/%Y %H:%M") if r["Time Stamp"].count(":") == 1 \
+                        else datetime.strptime(r["Time Stamp"], "%m/%d/%Y %H:%M:%S")
+                    # Eastern time: EDT before the first Sunday of November, EST after
+                    edt = day < _fall_back(day.year)
+                    h = _hour(d.replace(tzinfo=timezone(timedelta(hours=-4 if edt else -5))))
+                    acc.add(f"NYISO_{label}_{r['Name']}", f"NYISO {label} zonal price {r['Name']} ($/MWh)",
+                            h, _num(r["LBMP ($/MWHr)"]))
+        raw = _get(f"https://mis.nyiso.com/public/csv/damlbmp/{m:%Y%m}01damlbmp_gen_csv.zip", binary=True)
+        zf = zipfile.ZipFile(_io.BytesIO(raw))
+        names = sorted(zf.namelist())
+        for name in names:
+            day = datetime.strptime(name[:8], "%Y%m%d")
+            rdr = list(csv.DictReader(_io.TextIOWrapper(zf.open(name), encoding="utf-8")))
+            if gens is None:                               # a fixed, evenly spread sample of nodes
+                ids = sorted({r["PTID"] for r in rdr}, key=int)
+                gens = set(ids[::max(1, len(ids) // n_gen)][:n_gen])
+            edt = day < _fall_back(day.year)
+            for r in rdr:
+                if r["PTID"] in gens:
+                    d = datetime.strptime(r["Time Stamp"], "%m/%d/%Y %H:%M")
+                    acc.add(f"NYISO_gen_{r['PTID']}", f"NYISO day-ahead generator price {r['Name']} ($/MWh)",
+                            _hour(d.replace(tzinfo=timezone(timedelta(hours=-4 if edt else -5)))), _num(r["LBMP ($/MWHr)"]))
+        for kind, col, key, label in (("pal", "Load", "Name", "load (MW)"),
+                                      ("rtfuelmix", "Gen MW", "Fuel Category", "generation (MW)")):
+            raw = _get(f"https://mis.nyiso.com/public/csv/{kind}/{m:%Y%m}01{kind}_csv.zip", binary=True)
+            zf = zipfile.ZipFile(_io.BytesIO(raw))
+            for name in sorted(zf.namelist()):
+                for r in csv.DictReader(_io.TextIOWrapper(zf.open(name), encoding="utf-8")):
+                    tz = r.get("Time Zone", "EST")
+                    acc.add(f"NYISO_{kind}_{r[key]}", f"NYISO {r[key]} {label}",
+                            _hour(stamp(r["Time Stamp"], tz)), _num(r[col]))
+
+
+def _fall_back(year):
+    """US fall-back date: first Sunday of November."""
+    from datetime import datetime, timedelta
+    d = datetime(year, 11, 1)
+    return d + timedelta(days=(6 - d.weekday()) % 7)
+
+
+def _aemo(acc):
+    """AEMO price and demand, 5-minute, market time (UTC+10, no daylight saving), period ending."""
+    from datetime import datetime, timedelta, timezone
+    for region in ("NSW1", "QLD1", "VIC1", "SA1", "TAS1"):
+        for m in _months():
+            txt = _get(f"https://www.aemo.com.au/aemo/data/nem/priceanddemand/PRICE_AND_DEMAND_{m:%Y%m}_{region}.csv")
+            for r in csv.DictReader(io.StringIO(txt)):
+                d = datetime.strptime(r["SETTLEMENTDATE"], "%Y/%m/%d %H:%M:%S").replace(
+                    tzinfo=timezone(timedelta(hours=10))) - timedelta(minutes=5)
+                h = _hour(d)
+                acc.add(f"AEMO_price_{region}", f"AEMO {region} regional reference price (A$/MWh)", h, _num(r["RRP"]))
+                acc.add(f"AEMO_demand_{region}", f"AEMO {region} total demand (MW)", h, _num(r["TOTALDEMAND"]))
+
+
+def _elexon(acc):
+    """Elexon BMRS (Great Britain): half-hourly, UTC start times."""
+    from datetime import date as _d, datetime, timedelta
+    a, b = _d.fromisoformat(HOURLY_START), _d.fromisoformat(HOURLY_END)
+    base = "https://data.elexon.co.uk/bmrs/api/v1/"
+    d = a
+    while d < b:
+        e = min(d + timedelta(days=6), b - timedelta(days=1))
+        for r in json.loads(_get(f"{base}datasets/FUELHH?settlementDateFrom={d}&settlementDateTo={e}&format=json"))["data"]:
+            h = _hour(datetime.fromisoformat(r["startTime"].replace("Z", "+00:00")))
+            acc.add(f"UK_gen_{r['fuelType']}", f"Great Britain generation, {r['fuelType']} (MW)", h, _num(r["generation"]))
+        for r in json.loads(_get(f"{base}demand/outturn?settlementDateFrom={d}&settlementDateTo={e}&format=json"))["data"]:
+            h = _hour(datetime.fromisoformat(r["startTime"].replace("Z", "+00:00")))
+            acc.add("UK_demand", "Great Britain initial demand outturn (MW)", h, _num(r["initialDemandOutturn"]))
+        d = e + timedelta(days=1)
+    d = a
+    while d < b:
+        for r in json.loads(_get(f"{base}balancing/settlement/system-prices/{d}?format=json"))["data"]:
+            h = _hour(datetime.fromisoformat(r["startTime"].replace("Z", "+00:00")))
+            acc.add("UK_system_price", "Great Britain system sell price (GBP/MWh)", h, _num(r["systemSellPrice"]))
+        d += timedelta(days=1)
+
+
+_US_STATES = ("AL AZ AR CA CO CT FL GA ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC "
+              "ND OH OK OR PA SC SD TN TX UT VT VA WA WV WI WY").split()
+
+
+def _usgs(acc, per_state=int(os.environ.get("HOURLY_USGS_PER_STATE", 6))):
+    """USGS NWIS instantaneous streamflow (00060), a spread sample of active gauges per state."""
+    from datetime import datetime
+    for st in _US_STATES:
+        txt = _get(f"https://waterservices.usgs.gov/nwis/site/?format=rdb&stateCd={st}&parameterCd=00060"
+                   f"&siteStatus=active&hasDataTypeCd=iv&siteType=ST")
+        sites = [ln.split("\t")[1] for ln in txt.splitlines()
+                 if ln.startswith("USGS\t")]
+        if not sites:
+            continue
+        pick = sites[::max(1, len(sites) // per_state)][:per_state]
+        js = json.loads(_get(f"https://waterservices.usgs.gov/nwis/iv/?format=json&sites={','.join(pick)}"
+                             f"&parameterCd=00060&startDT={HOURLY_START}&endDT={HOURLY_END}"))
+        for ts in js["value"]["timeSeries"]:
+            site = ts["sourceInfo"]["siteCode"][0]["value"]
+            name = ts["sourceInfo"]["siteName"]
+            for blk in ts["values"]:
+                for p in blk["value"]:
+                    v = _num(p["value"])
+                    if v is not None and v > -999000:
+                        acc.add(f"USGS_{site}", f"USGS streamflow {name} (ft3/s)",
+                                _hour(datetime.fromisoformat(p["dateTime"])), v)
+
+
+def _asos(acc, per_state=int(os.environ.get("HOURLY_ASOS_PER_STATE", 2))):
+    """ASOS airport observations from the Iowa Environmental Mesonet, UTC."""
+    from datetime import date as _d, datetime, timezone
+    a, b = _d.fromisoformat(HOURLY_START), _d.fromisoformat(HOURLY_END)
+    for st in _US_STATES:
+        gj = json.loads(_get(f"https://mesonet.agron.iastate.edu/geojson/network/{st}_ASOS.geojson"))
+        ids = sorted(f["id"] for f in gj["features"])
+        pick = ids[::max(1, len(ids) // per_state)][:per_state]
+        q = "&".join(f"station={s}" for s in pick)
+        txt = _get(f"https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?{q}&data=tmpf&data=sknt&data=mslp"
+                   f"&tz=Etc/UTC&format=onlycomma&latlon=no&missing=M&trace=T&direct=no&report_type=3"
+                   f"&year1={a.year}&month1={a.month}&day1={a.day}&year2={b.year}&month2={b.month}&day2={b.day}")
+        for r in csv.DictReader(io.StringIO(txt)):
+            h = _hour(datetime.strptime(r["valid"], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc))
+            for col, label in (("tmpf", "temperature (F)"), ("sknt", "wind speed (knots)"), ("mslp", "sea-level pressure (hPa)")):
+                acc.add(f"ASOS_{r['station']}_{col}", f"ASOS {r['station']} ({st}) {label}", h, _num(r[col]))
+
+
+def _iter_hourly_mix():
+    min_ch = ARMS["hourly-mix"]["min_changes"]
+    cache = os.path.join(fred._CACHE, "hourly_mix")
+    os.makedirs(cache, exist_ok=True)
+    grid = _hours()
+    for name, fn in (("nyiso", _nyiso), ("aemo", _aemo), ("elexon", _elexon), ("usgs", _usgs), ("asos", _asos)):
+        path = os.path.join(cache, f"{name}_{HOURLY_START}_{HOURLY_END}.json")
+        if os.path.exists(path):
+            data = json.load(open(path))
+        else:
+            acc = _Acc()
+            fn(acc)
+            data = acc.dump()
+            json.dump(data, open(path, "w"))
+        for sid in sorted(data):
+            v = data[sid]["v"]
+            if sum(h in v for h in grid) < 0.95 * len(grid):
+                continue
+            levels, last = [], None
+            for h in grid:
+                last = v.get(h, last)
+                if last is not None:
+                    levels.append((h, last))
+            ch = fred._to_changes(levels)
+            if len(ch) >= min_ch:
+                yield sid, data[sid]["title"], ch
+
+
 def _iter_m4_hourly():
     min_ch = ARMS["m4-hourly"]["min_changes"]
     if not os.path.exists(_M4_CACHE):
@@ -242,6 +487,8 @@ def iter_arm(arm, limit=1000):
         yield from _iter_m4_hourly()
     elif arm == "daily-fiscal":
         yield from _iter_dts()
+    elif arm == "hourly-mix":
+        yield from _iter_hourly_mix()
     else:
         yield from _iter_fred(arm, limit)
 
