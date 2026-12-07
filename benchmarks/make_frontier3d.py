@@ -55,6 +55,13 @@ MODELS = {
     "TTM-R3":                 ("TTM-R3(wide)", "TTM-R3", "ibm-granite--granite-timeseries-ttm-r3", "fm"),
     "Moirai 2.0 small":       ("Moirai-2.0-small(wide)", "Moirai 2.0 small", "Salesforce--moirai-2.0-R-small", "fm"),
     "TinyCast":               ("TinyCast(wide)", "TinyCast", "raws-labs--tinycast", "fm"),
+    # #355 models (timed by perf_compare's simons/ciproto/hirondel/iamtime/timessm groups)
+    "Simons 297M":            ("Simons-297M(wide)", "Simons-297M", "abel-lab--Simons-297M", "fm"),
+    "Simons 60M":             ("Simons-60M(wide)", "Simons-60M", "abel-lab--Simons-60M", "fm"),
+    "ci-proto":               ("ci-proto(wide)", "ci-proto", "ContinuousIntelligence--ci-proto", "fm"),
+    "Hirondel-7M":            ("Hirondel-7M(wide)", "Hirondel-7M", "Tncrd--Hirondel-7M", "fm"),
+    "iAmTime-base":           ("iAmTime-base", "iAmTime-base", "anishsaha--iAmTime-base-forecast", "fm"),
+    "TimeSSM-2.5M":           ("TimeSSM-2.5M(wide)", "TimeSSM-2.5M", "IUseAMouse--timessm-2.5m", "fm"),
     # classical rows refit every step; footprint is the installed package alone
     "AutoARIMA":              ("AutoARIMA", "ARIMA (order fixed, refit)", "pkg:statsforecast", "classical"),
     "AutoETS":                ("AutoETS", "AutoETS (refit)", "pkg:statsforecast", "classical"),
