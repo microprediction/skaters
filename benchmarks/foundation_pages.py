@@ -297,6 +297,45 @@ MODELS = {
                           "here, and other M4 frequencies, so its hourly row measures recall as "
                           "well as forecasting. No FRED dataset is named in its training data.",
                      variants=[("Chronos-2", "21 levels")]),
+    # density-native models: scored by their own output density at the realised value
+    # (arm_adapters.NativeDensity); quantiles and CRPS from 300 draws of the same law
+    "lagllama": dict(name="Lag-Llama", key="Lag-Llama(native)", tight_key="Lag-Llama(native)", recon="native-density",
+                     vendor="Rasul et al. (ServiceNow, Morgan Stanley, Mila)", version="2.4M", license="Apache-2.0",
+                     arms=False,
+                     blurb="Lag-Llama is a decoder-only transformer over lagged values (lags up to 1,092 steps) "
+                           "with a Student-t output head.",
+                     note="Run zero-shot on CPU with a 128-step context and linear RoPE scaling, as its README "
+                          "directs for contexts longer than its training length. The checkpoint expects calendar "
+                          "features; each window gets a regular calendar at the panel's frequency.",
+                     links=[("Model card", "https://huggingface.co/time-series-foundation-models/Lag-Llama"),
+                            ("GitHub", "https://github.com/time-series-foundation-models/lag-llama"),
+                            ("Paper (arXiv 2310.08278)", "https://arxiv.org/abs/2310.08278")],
+                     arch="Decoder-only transformer, Student-t predictive.",
+                     variants=[("Lag-Llama(native)", "Student-t density")]),
+    "toto1": dict(name="Toto 1.0", key="Toto-Open-Base-1.0(native)", tight_key="Toto-Open-Base-1.0(native)",
+                  recon="native-density", vendor="Datadog", version="Open-Base 1.0 (151M)", license="Apache-2.0",
+                  arms=False,
+                  blurb="Toto 1.0 is Datadog's decoder over 64-step patches with a 24-component Student-t "
+                        "mixture head, trained mostly on observability metrics.",
+                  note="Run zero-shot on CPU with a 128-step context (two patches) from toto-ts 0.2.0.",
+                  links=[("Model card", "https://huggingface.co/Datadog/Toto-Open-Base-1.0"),
+                         ("GitHub", "https://github.com/DataDog/toto")],
+                  arch="Decoder over patches, Student-t mixture predictive.",
+                  variants=[("Toto-Open-Base-1.0(native)", "Student-t mixture density")]),
+    "moirai1": dict(name="Moirai 1.x", key="Moirai-MoE-small(native)", tight_key="Moirai-MoE-small(native)",
+                    recon="native-density", vendor="Salesforce AI Research", version="small", license="CC BY-NC 4.0",
+                    arms=False,
+                    blurb="Moirai 1.0 and 1.1 are masked encoders and Moirai-MoE a sparse mixture-of-experts "
+                          "decoder; all three emit a mixture of Student-t, normal, negative binomial and "
+                          "log-normal components.",
+                    note="Run zero-shot on CPU with a 128-step context from uni2ts 2.0.0. Moirai 1.x picks its "
+                         "patch size per series by the vendor's auto rule; Moirai-MoE uses patch 16.",
+                    links=[("Model card", "https://huggingface.co/Salesforce/moirai-moe-1.0-R-small"),
+                           ("GitHub", "https://github.com/SalesforceAIResearch/uni2ts")],
+                    arch="Masked encoder (1.x) or MoE decoder, mixture predictive.",
+                    variants=[("Moirai-MoE-small(native)", "MoE small"),
+                              ("Moirai-1.1-R-small(native)", "1.1-R small"),
+                              ("Moirai-1.0-R-small(native)", "1.0-R small")]),
     "chronos3": dict(name="Chronos-3", key="Chronos-3-base(q103)", tight_key="Chronos-3-base(q103)",
                      recon="native103", vendor="Amazon", version="base (473M)", license="Apache-2.0",
                      perf_names=(),   # speed and size not yet measured; no prefix guess
@@ -931,7 +970,13 @@ def standalone_tables(model, vs, cov):
                 f"models have, so these numbers are a lower bound on the model.</p>")
         return (head + _TABLE_HEAD + standalone_rows(model, vs, cov) + _TABLE_TAIL
                 + f'<p style="font-size:.9rem;color:var(--muted)">{_COLS_NOTE}</p>')
-    if model.get("recon") == "native99":
+    if model.get("recon") == "native-density":
+        fair = (f"<h3>Scored by its own density</h3>"
+                f"<p>Arm <code>{model['key']}</code>: the log score is the model's own predictive "
+                f"density at the realised value, with no reconstruction. Quantiles, coverage and "
+                f"CRPS come from 300 draws of the same distribution.</p>")
+        fair_note = "Coverage is that of the model's own predictive, estimated from 300 draws."
+    elif model.get("recon") == "native99":
         fair = (f"<h3>On the model's native 99 quantile levels</h3>"
                 f"<p>Arm <code>{model['key']}</code>: the model's own 1% to 99% quantiles, every "
                 f"percentile, through the fixed-bandwidth reconstruction with no bandwidth "

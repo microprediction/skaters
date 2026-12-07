@@ -152,6 +152,64 @@ def _fresh(aa, fn):
     return call
 
 
+PERF_ARMS = [a for a in os.environ.get("PERF_ARMS", "").split(",") if a]
+
+
+def measure_arms(arms):
+    """Time any arm in arm_adapters' registry through the study's own adapter, so a
+    model needs no timing code of its own. Run with FM_TEST=1: each call is then one
+    forecast from one context (the warm regime of a stateless model: its full forward
+    pass, nothing amortised over a batch). The first call loads the model and is not
+    counted; the median of the next PERF_ARM_REPS calls, each on a different weekly
+    series, is the row."""
+    import foundation_study as fs
+    if fs.TEST != 1:
+        raise SystemExit("PERF_ARMS needs FM_TEST=1 (one forecast per call)")
+    aa = _adapters()
+    reg = aa.make_registry(1)
+    reps = int(os.environ.get("PERF_ARM_REPS", "12"))
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preds", "_corpus_weekly.jsonl")
+    series = []
+    with open(path) as fh:
+        for line in fh:
+            ch = json.loads(line)["ch"][-fs.HIST:]
+            if len(ch) >= fs.CTX + 50 and len(set(ch[-64:])) > 10:
+                series.append(ch)
+            if len(series) > reps:
+                break
+    rows = []
+    for arm in arms:
+        if arm not in reg:
+            rows.append({"model": arm, "arm": arm, "regime": "warm", "ms": float("nan"), "note": "not in the registry"})
+            continue
+        f = reg[arm]
+        if f(series[0]) is None:
+            rows.append({"model": arm, "arm": arm, "regime": "warm", "ms": float("nan"), "note": "adapter returned nothing"})
+            continue
+        ts = []
+        for ch in series[1:reps + 1]:
+            t = time.perf_counter()
+            f(ch)
+            ts.append(time.perf_counter() - t)
+        rows.append({"model": arm, "arm": arm, "regime": "warm", "ms": st.median(ts) * 1000,
+                     "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"})
+        print(f"   {arm:36s} {st.median(ts) * 1000:10.2f} ms", flush=True)
+    return rows
+
+
+def run_arms_auto(arms):
+    """Time each arm in the venv week_study.MODELS gives it, one at a time."""
+    import week_study
+    here = os.path.dirname(os.path.abspath(__file__))
+    for arm in arms:
+        venv = week_study.MODELS.get(arm, (".venv-sota",))[0]
+        py = os.path.join(ROOT, venv, "bin", "python")
+        env = dict(os.environ, PERF_ARMS=arm, FM_TEST="1", PERF_ARMS_AUTO="",
+                   PYTHONPATH=os.pathsep.join([os.path.join(ROOT, "src"), here]))
+        print(f"[perf] {arm} in {venv}", flush=True)
+        subprocess.run([py, "-W", "ignore", os.path.join(here, "perf_compare.py")], env=env, cwd=ROOT)
+
+
 def measure_only(group):
     """Measure one venv-bound group; everything else is left to the main run."""
     rows = []
@@ -618,6 +676,17 @@ def render(rows, meta):
 def main():
     meta = stamp()
     jp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "perf_results.json")
+    auto = [a for a in os.environ.get("PERF_ARMS_AUTO", "").split(",") if a]
+    if auto:
+        return run_arms_auto(auto)
+    if PERF_ARMS:
+        new = measure_arms(PERF_ARMS)
+        prev = json.load(open(jp)) if os.path.exists(jp) else {"meta": meta, "rows": []}
+        rows = [r for r in prev["rows"] if r.get("arm") not in PERF_ARMS] + new
+        meta = dict(prev.get("meta", meta))
+        meta.setdefault("arms", {}).update({a: stamp() for a in PERF_ARMS})
+        json.dump({"meta": meta, "rows": rows}, open(jp, "w"), indent=1)
+        return
     if PERF_ONLY:
         new = measure_only(PERF_ONLY)
         prefixes = GROUPS[PERF_ONLY]

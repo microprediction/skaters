@@ -154,6 +154,62 @@ def pooled(acc, method):
             "q75": float(np.percentile(v, 75)), "n_series": int(len(v)), "win_frac": float(np.mean(v > 0))}
 
 
+# classical arms timed by PERF_ARMS: footprint is the installed package, in its venv
+PKG_ARMS = {"smooth-AutoMSARIMA": "pkg:smooth@.venv-smooth"}
+# where a model page's one Model card link does not name every variant's weights
+REPO_OVERRIDES = {"Moirai-1.1-R-small(native)": "Salesforce--moirai-1.1-R-small",
+                  "Moirai-1.0-R-small(native)": "Salesforce--moirai-1.0-R-small"}
+NAME_OVERRIDES = {"smooth-AutoMSARIMA": "smooth MSARIMA", "Moirai-MoE-small(native)": "Moirai-MoE small",
+                  "Moirai-1.1-R-small(native)": "Moirai 1.1-R small", "Moirai-1.0-R-small(native)": "Moirai 1.0-R small"}
+
+
+def _page_meta():
+    """foundation_pages.MODELS, read the way the site build reads it (no imports)."""
+    src = open(os.path.join(HERE, "foundation_pages.py")).read()
+    i = src.index("\nMODELS = {"); j = src.index("\n}\n", i) + 3
+    return eval(src[i + len("\nMODELS = "):j], {"dict": dict, "_fixed_tight": lambda arm: ""})
+
+
+def auto_points(perf, acc, have):
+    """A point for every arm timed by perf_compare PERF_ARMS that has accuracy rows:
+    display name and Hub repo come from the model-page metadata (its Model card
+    link), so a model joins the plot once it is timed, with no list to update."""
+    import re
+    names, repos = {}, {}
+    for m in _page_meta().values():
+        repo = next((re.sub(r"^https://huggingface.co/", "", u).split("/blob/")[0].split("/tree/")[0]
+                     for t, u in m.get("links", []) if "huggingface.co/" in u), None)
+        for arm, lab in [(m.get("key"), "")] + list(m.get("variants", [])):
+            if arm:
+                names.setdefault(arm, m["name"] if arm == m.get("key") else f"{m['name']} ({lab})")
+                if repo:
+                    repos.setdefault(arm, repo.replace("/", "--"))
+    repos.update(REPO_OVERRIDES)
+    out = []
+    for r in perf["rows"]:
+        arm = r.get("arm")
+        if not arm or arm in have or r["regime"] != "warm" or r["ms"] != r["ms"]:
+            continue
+        a = pooled(acc, arm)
+        if a is None:
+            print(f"[frontier3d] skip {arm}: no accuracy rows on {STRATA}")
+            continue
+        if arm in PKG_ARMS:
+            mb = package_bytes(PKG_ARMS[arm][4:]) / 1e6
+            foot = f"the installed {PKG_ARMS[arm][4:].split('@')[0]} package, dependencies not counted"
+            group = "classical"
+        elif arm in repos and weight_bytes(repos[arm]):
+            mb = weight_bytes(repos[arm]) / 1e6
+            foot = "weight files as cached from the Hub"
+            group = "fm"
+        else:
+            print(f"[frontier3d] skip {arm}: no footprint (no cached Hub repo or package)")
+            continue
+        out.append({"name": NAME_OVERRIDES.get(arm, names.get(arm, arm)), "group": group, "method": arm, "ms": r["ms"],
+                    "mb": mb, "footprint_how": foot, **a})
+    return out
+
+
 def main():
     import summarize_canonical as sc
     perf = json.load(open(os.path.join(HERE, "perf_results.json")))
@@ -202,7 +258,16 @@ def main():
             foot = "published wheel, no dependencies"
         points.append({"name": name, "group": group, "method": method if isinstance(method, str) else "granger", "ms": warm[pmodel],
                        "mb": mb, "footprint_how": foot, **a})
-    meta = {"date": time.strftime("%Y-%m-%d"), "strata": list(STRATA),
+    if not os.environ.get("FRONTIER3D_REUSE"):
+        points += auto_points(perf, acc, {p["method"] for p in points})
+    # the plot's floor is the conformal baseline: anything scoring below CSP is left off
+    # (named in the caption) so the models worth comparing are not squeezed together
+    csp = next((p for p in points if p["group"] == "conformal"), None)
+    below = []
+    if csp is not None:
+        below = sorted(p["name"] for p in points if p["med_dll"] < csp["med_dll"])
+        points = [p for p in points if p["med_dll"] >= csp["med_dll"]]
+    meta = {"date": time.strftime("%Y-%m-%d"), "strata": list(STRATA), "below_csp": below,
             "perf_meta": perf.get("meta", {}), "footprint_date": fp["meta"]["date"]}
     json.dump({"meta": meta, "points": points}, open(os.path.join(HERE, "frontier3d.json"), "w"), indent=1)
     fms = [p for p in points if p["group"] == "fm"]

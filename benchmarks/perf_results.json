@@ -219,6 +219,195 @@
     "series": 64,
     "date": "2026-11-16"
    }
+  },
+  "arms": {
+   "Chronos-3-base(q103)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Kumo-large-reg(q99)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "PatchTST-FM-r2(q99)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "ChakraTS-OS-10M(q21)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Timer-S1(wide)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Tafsut-base(wide)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "TS-ICL(q99)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Yug(wide)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "CITRAS-FM(wide)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Kairos-50m(wide)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Tabby-Pretrain(q99)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "smooth-AutoMSARIMA": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.11.15",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Lag-Llama(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Toto-Open-Base-1.0(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Moirai-MoE-small(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Moirai-1.1-R-small(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Moirai-1.0-R-small(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   }
   }
  },
  "rows": [
@@ -893,6 +1082,125 @@
    "regime": "warm",
    "ms": 159.29141640663147,
    "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Chronos-3-base(q103)",
+   "arm": "Chronos-3-base(q103)",
+   "regime": "warm",
+   "ms": 140.269021037966,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Kumo-large-reg(q99)",
+   "arm": "Kumo-large-reg(q99)",
+   "regime": "warm",
+   "ms": 677.7302084956318,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "PatchTST-FM-r2(q99)",
+   "arm": "PatchTST-FM-r2(q99)",
+   "regime": "warm",
+   "ms": 170.99672951735556,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "ChakraTS-OS-10M(q21)",
+   "arm": "ChakraTS-OS-10M(q21)",
+   "regime": "warm",
+   "ms": 51.20108352275565,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Timer-S1(wide)",
+   "arm": "Timer-S1(wide)",
+   "regime": "warm",
+   "ms": 384.0789374662563,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Tafsut-base(wide)",
+   "arm": "Tafsut-base(wide)",
+   "regime": "warm",
+   "ms": 23.90158351045102,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "TS-ICL(q99)",
+   "arm": "TS-ICL(q99)",
+   "regime": "warm",
+   "ms": 26.246667024679482,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Yug(wide)",
+   "arm": "Yug(wide)",
+   "regime": "warm",
+   "ms": 13.027687498833984,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "CITRAS-FM(wide)",
+   "arm": "CITRAS-FM(wide)",
+   "regime": "warm",
+   "ms": 4.464770958293229,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Kairos-50m(wide)",
+   "arm": "Kairos-50m(wide)",
+   "regime": "warm",
+   "ms": 16.105270478874445,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Tabby-Pretrain(q99)",
+   "arm": "Tabby-Pretrain(q99)",
+   "regime": "warm",
+   "ms": 304.7064784914255,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "smooth-AutoMSARIMA",
+   "arm": "smooth-AutoMSARIMA",
+   "regime": "warm",
+   "ms": 283.0532499938272,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Lag-Llama(native)",
+   "arm": "Lag-Llama(native)",
+   "regime": "warm",
+   "ms": 6.484562472905964,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Toto-Open-Base-1.0(native)",
+   "arm": "Toto-Open-Base-1.0(native)",
+   "regime": "warm",
+   "ms": 52.80725046759471,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Moirai-MoE-small(native)",
+   "arm": "Moirai-MoE-small(native)",
+   "regime": "warm",
+   "ms": 17.04681245610118,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Moirai-1.1-R-small(native)",
+   "arm": "Moirai-1.1-R-small(native)",
+   "regime": "warm",
+   "ms": 226.33285447955132,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Moirai-1.0-R-small(native)",
+   "arm": "Moirai-1.0-R-small(native)",
+   "regime": "warm",
+   "ms": 227.78460453264415,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
   }
  ]
 }
