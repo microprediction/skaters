@@ -297,6 +297,27 @@ MODELS = {
                           "here, and other M4 frequencies, so its hourly row measures recall as "
                           "well as forecasting. No FRED dataset is named in its training data.",
                      variants=[("Chronos-2", "21 levels")]),
+    "chronos3": dict(name="Chronos-3", key="Chronos-3-base(q103)", tight_key="Chronos-3-base(q103)",
+                     recon="native103", vendor="Amazon", version="base (473M)", license="Apache-2.0",
+                     perf_names=(),   # speed and size not yet measured; no prefix guess
+                     arms=False,
+                     blurb="Chronos-3 (Amazon, December 2026) is an encoder-only transformer in five "
+                           "sizes from 25M to 1.5B parameters, emitting 103 quantile levels from 0.001 "
+                           "to 0.999 that are non-crossing by construction.",
+                     note="Run zero-shot on CPU with a fixed 128-length context from chronos-forecasting "
+                          "3.0.0 at pinned weights revision 82143e8 (base) and 807c039 (small). Univariate "
+                          "input with no covariates and no text. cross_learning is off, so a forecast does "
+                          "not depend on the rest of the batch. Nonnegativity clipping and integer snapping "
+                          "are off, because they would alter a signed change series. The vendor's sign-flip "
+                          "averaging and context upsampling are kept.",
+                     links=[("GitHub", "https://github.com/amazon-science/chronos-forecasting"),
+                            ("Model card", "https://huggingface.co/amazon/chronos-3-base"),
+                            ("Training data", "https://huggingface.co/amazon/chronos-3-base/blob/main/TRAINING_DATA.md")],
+                     arch="Training data includes the M4 competition series and datasets from GIFT-Eval's "
+                          "pretraining set (cutoff 2025-01-15); no FRED dataset is named. The hourly row may "
+                          "measure recall as well as forecasting.",
+                     variants=[("Chronos-3-base(q103)", "base, 473M, 103 levels"),
+                               ("Chronos-3-small(q103)", "small, 156M, 103 levels")]),
     "tirex2": dict(name="TiRex-2", key="TiRex-2(wide)", tight_key="TiRex-2", vendor="NX-AI",
                    version="38.4M (univariate)", license="Apache-2.0", arms=False,
                    blurb="TiRex-2 is NX-AI's successor to TiRex (arXiv 2607.01204, NeurIPS 2026 "
@@ -918,6 +939,14 @@ def standalone_tables(model, vs, cov):
                 f"reconstruction's, not an output of the model. This is the fairest density the "
                 f"model can be given here, so it is the headline.</p>")
         fair_note = "Coverage is that of the reconstruction on the model's 99 native levels."
+    elif model.get("recon") == "native103":
+        fair = (f"<h3>On the model's native 103 quantile levels</h3>"
+                f"<p>Arm <code>{model['key']}</code>: the model's own 0.1% to 99.9% quantiles "
+                f"through the fixed-bandwidth reconstruction, with no bandwidth inflation. "
+                f"The density beyond the 0.1% and 99.9% anchors is the Gaussian-mixture "
+                f"reconstruction's, not an output of the model. This is the fairest density "
+                f"the model can be given here, so it is the headline.</p>")
+        fair_note = "Coverage is that of the reconstruction on the model's 103 native levels."
     elif model.get("recon") == "native21":
         fair = (f"<h3>On the model's native 21 quantile levels</h3>"
                 f"<p>Arm <code>{model['key']}</code>: the model's own 1% to 99% quantiles "
