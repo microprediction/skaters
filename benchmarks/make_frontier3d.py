@@ -210,7 +210,8 @@ def main():
     notes = (f"Accuracy is the median per-series Δ log-likelihood against laplace on the FRED "
                f"non-price economic strata (daily, weekly, monthly; {n_pairs:,} to {n_max:,} paired series "
                f"per model). The {len(fms)} foundation models span {lo:+.2f} to {hi:+.2f} nats around "
-               f"laplace's zero. The lightest of them carries {lightest_fm['mb'] / lap['mb']:,.0f}× "
+               f"laplace's zero. The lightest of them ({lightest_fm['name']}, {lightest_fm['mb']:.1f} MB) carries "
+               f"{lightest_fm['mb'] / lap['mb']:,.{1 if lightest_fm['mb'] < 10 * lap['mb'] else 0}f}× "
                f"laplace's bytes and the fastest takes {fastest_fm['ms'] / lap['ms']:,.0f}× as long "
                f"per new observation. Speed is one machine, CPU, streaming regime "
                f"(benchmarks/perf_results.json); footprint is the weight files as cached "
@@ -262,7 +263,7 @@ def main():
   // the granger plane: the trained laplace's level
   var gr = P.filter(function (p) {{ return p.name.indexOf('granger') === 0; }})[0];
   var grPlane = gr ? {{ type: 'surface', x: plane.x, y: plane.y, z: [[gr.med_dll, gr.med_dll], [gr.med_dll, gr.med_dll]],
-    showscale: false, opacity: 0.12, colorscale: [[0, '#0e7490'], [1, '#0e7490']], hoverinfo: 'skip', name: 'granger level' }} : null;
+    showscale: false, opacity: 0.12, colorscale: [[0, '#5cc98a'], [1, '#5cc98a']], hoverinfo: 'skip', name: 'granger level' }} : null;
   var layout = {{
     margin: {{ l: 0, r: 0, t: 10, b: 0 }}, height: 520, showlegend: true,
     legend: {{ x: 0, y: 1, orientation: 'h', font: {{ size: 12 }} }},
