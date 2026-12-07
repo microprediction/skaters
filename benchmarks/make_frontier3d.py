@@ -60,6 +60,8 @@ MODELS = {
     "AutoETS":                ("AutoETS", "AutoETS (refit)", "pkg:statsforecast", "classical"),
     "AutoTheta":              ("AutoTheta", "AutoTheta (refit)", "pkg:statsforecast", "classical"),
     "GARCH-t":                ("GARCH-t", "GARCH-t (refit)", "pkg:arch", "classical"),
+    # the conformal baseline: the author's package, refit per forecast, in its own venv
+    "CSP":                    ("CSP", "CSP", "pkg:csp_forecaster@.venv-csp", "conformal"),
     # granger (laplace++ until November 2026): the run shown on each stratum; it
     # has no daily run, so its accuracy pools weekly and monthly only (the label says so)
     "granger (weekly, monthly)": ({"weekly:econ": "learned(gpswa)", "monthly:econ": "learned(swa5)"},
@@ -69,9 +71,12 @@ PKG_PY = os.path.join(ROOT, ".venv-sota", "bin", "python")
 
 
 def package_bytes(name):
-    """Installed size of one package directory (its dependencies not counted)."""
+    """Installed size of one package directory (its dependencies not counted).
+    "pkg@.venv-x" measures it in that venv instead of .venv-sota."""
     import subprocess
-    d = subprocess.run([PKG_PY, "-c", f"import {name}, os; print(os.path.dirname({name}.__file__))"],
+    name, _, venv = name.partition("@")
+    py = os.path.join(ROOT, venv, "bin", "python") if venv else PKG_PY
+    d = subprocess.run([py, "-c", f"import {name}, os; print(os.path.dirname({name}.__file__))"],
                        capture_output=True, text=True, timeout=120).stdout.strip()
     return sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(d) for f in fs)
 # Sundial and FlowState are left out: only their tight-reconstruction runs exist
@@ -175,7 +180,7 @@ def main():
             continue
         if repo and repo.startswith("pkg:"):
             mb = package_bytes(repo[4:]) / 1e6
-            foot = f"the installed {repo[4:]} package, dependencies not counted"
+            foot = f"the installed {repo[4:].split('@')[0]} package, dependencies not counted"
         elif repo and repo.startswith("ckpt:"):
             mb = (fp["wheel_bytes"] + os.path.getsize(_ckpt_path(repo[5:]))) / 1e6
             foot = "published wheel plus the 4,202-parameter checkpoint; runs on PyTorch, not counted"
@@ -223,7 +228,7 @@ def main():
   function trace(group, color, symbol) {{
     var pts = P.filter(function (p) {{ return p.group === group; }});
     return {{
-      type: 'scatter3d', mode: 'markers+text', name: group === 'laplace' ? 'laplace and granger' : group === 'classical' ? 'classical, refit every step' : 'foundation models',
+      type: 'scatter3d', mode: 'markers+text', name: group === 'laplace' ? 'laplace and granger' : group === 'classical' ? 'classical, refit every step' : group === 'conformal' ? 'conformal (CSP)' : 'foundation models',
       x: pts.map(function (p) {{ return p.mb; }}), y: pts.map(function (p) {{ return p.ms; }}),
       z: pts.map(function (p) {{ return p.med_dll; }}),
       text: pts.map(function (p) {{ return p.name; }}), textposition: 'top center',
@@ -250,6 +255,10 @@ def main():
   var plane = {{ type: 'surface', x: [Math.pow(10, x0), Math.pow(10, x1)], y: [Math.pow(10, y0), Math.pow(10, y1)],
     z: [[0, 0], [0, 0]], showscale: false, opacity: 0.12, colorscale: [[0, '#1a8c4a'], [1, '#1a8c4a']],
     hoverinfo: 'skip', name: 'laplace level' }};
+  // the CSP plane: the conformal baseline's level, a floor most models sit above
+  var csp = P.filter(function (p) {{ return p.group === 'conformal'; }})[0];
+  var cspPlane = csp ? {{ type: 'surface', x: plane.x, y: plane.y, z: [[csp.med_dll, csp.med_dll], [csp.med_dll, csp.med_dll]],
+    showscale: false, opacity: 0.14, colorscale: [[0, '#e3b505'], [1, '#e3b505']], hoverinfo: 'skip', name: 'CSP level' }} : null;
   var layout = {{
     margin: {{ l: 0, r: 0, t: 10, b: 0 }}, height: 520, showlegend: true,
     legend: {{ x: 0, y: 1, orientation: 'h', font: {{ size: 12 }} }},
@@ -265,7 +274,9 @@ def main():
   function render() {{
     var el = document.getElementById('frontier3d');
     if (!el || typeof Plotly === 'undefined') return;
-    Plotly.newPlot(el, [plane, stems, trace('fm', '#8f84ff', 'circle'), trace('classical', '#e09b2d', 'square'), trace('laplace', '#1a8c4a', 'diamond')], layout,
+    var traces = [plane, stems, trace('fm', '#8f84ff', 'circle'), trace('classical', '#e09b2d', 'square'), trace('laplace', '#1a8c4a', 'diamond')];
+    if (csp) traces.splice(1, 0, cspPlane), traces.push(trace('conformal', '#e3b505', 'cross'));
+    Plotly.newPlot(el, traces, layout,
       {{ displayModeBar: false, responsive: true }});
   }}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
