@@ -926,6 +926,100 @@ def moirai2_dists(ch, h=1, size="small", recon=None):
         print(f"  moirai2 failed: {e}", flush=True); return None
 
 
+# ---- native-density arms: the log score is the model's own density -----------
+# Models whose head is a parametric distribution (Moirai 1.x and Moirai-MoE: a
+# Student-t / normal / negative-binomial / log-normal mixture; Lag-Llama: a
+# Student-t; Toto 1.0: a Student-t mixture) are scored by that density at the
+# realised value, with no reconstruction. Quantiles and CRPS come from draws of
+# the same distribution (NATIVE_SAMPLES, default 300; the log score does not depend on it).
+NATIVE_SAMPLES = int(os.environ.get("NATIVE_SAMPLES", "300"))
+
+
+class NativeDensity:
+    """One step's predictive: the model's log density at the realised ``y`` plus draws.
+    ``logpdf`` answers only at ``y`` (the store asks for nothing else)."""
+
+    def __init__(self, y, logpdf, samples):
+        self.y, self.lp = float(y), float(logpdf)
+        self.s = np.sort(np.asarray(samples, float))
+        self.mean, self.std = float(self.s.mean()), float(self.s.std())
+
+    def quantile(self, p):
+        return float(np.quantile(self.s, p))
+
+    def logpdf(self, v):
+        if abs(float(v) - self.y) > 1e-9 * max(1.0, abs(self.y)):
+            raise ValueError("NativeDensity holds the log density at the realised value only")
+        return self.lp
+
+    def crps(self, v):
+        s, n = self.s, len(self.s)
+        spread = 2.0 * np.sum((2.0 * np.arange(1, n + 1) - n - 1) * s) / (n * (n - 1))   # unbiased E|X - X'|
+        return float(np.mean(np.abs(s - float(v))) - 0.5 * spread)
+
+
+MOIRAI1_REVISIONS = {"moirai-1.0-R-small": "f5bd5d01f0d67de856107d43abdd637380aae0a3",
+                     "moirai-1.1-R-small": "0c24ab99db2c1a70ea2a0fc03bf113329772ac64",
+                     "moirai-moe-1.0-R-small": "deabb2c17d2b5c5a1c13d522473beb29ff354c3f",
+                     "moirai-moe-1.0-R-base": "af123c57cfb02858c599d4e7701dd619a0fc53c0"}
+_moirai1 = {}
+
+
+def moirai1_native(ch, name="moirai-1.1-R-small"):
+    """Moirai 1.x (masked encoder; patch size chosen per series by the vendor's
+    "auto" rule, the lowest loss on the last step of the context) or Moirai-MoE
+    (decoder; patch 16), one step ahead from a CTX context, scored by the model's
+    own mixture density. CC-BY-NC-4.0 weights pinned in MOIRAI1_REVISIONS."""
+    try:
+        import torch
+        moe = name.startswith("moirai-moe")
+        if moe:
+            from uni2ts.model.moirai_moe import MoiraiMoEForecast as F, MoiraiMoEModule as M
+        else:
+            from uni2ts.model.moirai import MoiraiForecast as F, MoiraiModule as M
+        if name not in _moirai1:
+            _moirai1[name] = M.from_pretrained(f"Salesforce/{name}", revision=MOIRAI1_REVISIONS[name]).eval()
+        module = _moirai1[name]
+        n = len(ch); start = n - TEST
+        y = np.asarray(ch[start:], float)
+        past = torch.tensor(np.stack([ch[t - CTX - 1:t] for t in range(start, n)]), dtype=torch.float32)
+        past = past.unsqueeze(-1)                                   # [B, CTX+1, 1]
+        obs = torch.ones_like(past, dtype=torch.bool)
+        pad = torch.zeros(past.shape[:2], dtype=torch.bool)
+        model = F(module=module, prediction_length=1, context_length=CTX,
+                  patch_size=16 if moe else "auto", num_samples=NATIVE_SAMPLES, target_dim=1,
+                  feat_dynamic_real_dim=0, past_feat_dynamic_real_dim=0)
+        ctx, octx, pctx = past[:, -CTX:], obs[:, -CTX:], pad[:, -CTX:]
+        yt = torch.tensor(y, dtype=torch.float32)
+        with torch.no_grad():
+            if moe:
+                (target, omask, sid, tid, vid, pmask) = model._convert(16, ctx, octx, pctx)
+                distr = module(target, omask, sid, tid, vid, pmask, torch.ones_like(tid) * 16)
+                cand = [(distr, model.context_token_length(16) - 1)]   # the last context token predicts the next patch
+                pick = torch.zeros(len(y), dtype=torch.long)
+            else:
+                cand, losses = [], []
+                for p in module.patch_sizes:
+                    losses.append(model._val_loss(patch_size=p, target=past, observed_target=obs, is_pad=pad))
+                    cand.append((model._get_distr(p, ctx, octx, pctx), model.context_token_length(p)))
+                pick = torch.stack(losses).argmin(dim=0)
+            lps, draws = [], []
+            for distr, at in cand:
+                draw = distr.sample(torch.Size((NATIVE_SAMPLES,)))      # [S, B, seq, patch]
+                val = torch.zeros_like(draw[0])
+                val[:, at, 0] = yt
+                lps.append(distr.log_prob(val)[:, at, 0])
+                draws.append(draw[:, :, at, 0])
+            rows = torch.arange(len(y))
+            lp = torch.stack(lps)[pick, rows].double().numpy()
+            sm = torch.stack(draws)[pick, :, rows].double().numpy()      # [B, S]
+        if not (np.all(np.isfinite(lp)) and np.all(np.isfinite(sm))):
+            raise ValueError(f"{name} produced a nonfinite density or draw")
+        return [NativeDensity(y[i], lp[i], sm[i]) for i in range(len(y))]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  {name} failed: {e}", flush=True); return None
+
+
 # TinyCast (RAWS Labs; weights on the Hub 2026-07-27, arXiv:2608.15767
 # submitted 2026-08-16; issue #329). 146,505 parameters, attention-free:
 # dilated causal Conv1d encoder, a periodogram phase prior, nine-decile
@@ -4204,6 +4298,11 @@ def make_registry(h=1):
         "Chronos-2":   lambda ch: chronos2_dists(ch, h),   # #329: 21 native levels
         "TTM-R3":      lambda ch: ttm3_dists(ch, h),       # #329: 90-30 branch, last 90 of the context
         "Moirai-2.0-small": lambda ch: moirai2_dists(ch, h, "small"),   # #329: CC-BY-NC; saw fred_md
+        # native-density arms (one step only): the model's own mixture density, no reconstruction
+        **({"Moirai-1.0-R-small(native)": lambda ch: moirai1_native(ch, "moirai-1.0-R-small"),
+            "Moirai-1.1-R-small(native)": lambda ch: moirai1_native(ch, "moirai-1.1-R-small"),
+            "Moirai-MoE-small(native)": lambda ch: moirai1_native(ch, "moirai-moe-1.0-R-small")}
+           if h == 1 else {}),
         "TinyCast":    lambda ch: tinycast_dists(ch, h),   # #329
         "TinyCast(flip)": lambda ch: tinycast_dists(ch, h, force_flip_invariance=True),   # as published on GIFT-Eval
         # Toto 2.0 (#329): five sizes, to test the scaling claim at h=1

@@ -127,6 +127,10 @@ MODELS = {
     "Chronos-3-base(q103)":    (".venv-chronos3", "C", {}),
     "Chronos-3-small(q103)":   (".venv-chronos3", "C", {}),
     "Chronos-3-large(q103)":   (".venv-chronos3", "C", {}),
+    # native-density arms: the model's own density at the realised value (foundationalprediction #32, #33, #41)
+    "Moirai-1.0-R-small(native)": (".venv-moirai2", "C", {}),
+    "Moirai-1.1-R-small(native)": (".venv-moirai2", "C", {}),
+    "Moirai-MoE-small(native)":   (".venv-moirai2", "C", {}),
     "PathFM-300M":             (".venv-pathfm", "C", {}),
     "PathFM-300M(q21)":        (".venv-pathfm", "C", {}),
     "PatchTST-FM-r2(q99)":  (".venv-patchtstfm", "C", {}),
