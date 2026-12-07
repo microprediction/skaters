@@ -67,6 +67,15 @@ if BASELINE != "laplace":
 # the same for every method and needs nothing but the store. Default 3 (since
 # 2026-12-01); CANON_MIN_DISTINCT=0 reproduces the summaries committed before then.
 MIN_DISTINCT = int(os.environ.get("CANON_MIN_DISTINCT", "3"))
+# CANON_WEIGHTS="w1,...,wK" scores a lead study (week_study WEEK_LEADS=K): CANON_PREDS
+# holds h1..hK, one store per lead, every lead j row i forecasting the same target i.
+# Each step's score is the weighted sum over leads, sum_j w_j * logpdf_j (each floored
+# at -20 as everywhere here), and likewise for CRPS and central-90 coverage. Win/draw/
+# loss is the same Diebold-Mariano test on that weighted per-step score, and dLL the
+# difference of its means. The weights are renormalised to sum to one. Methods named
+# "<arm>(kN)" (one N-step request per origin) are reported as <arm>; the baseline is
+# scored per lead. Writes the usual two tables, so name them with CANON_SUFFIX.
+WEIGHTS = [float(x) for x in os.environ.get("CANON_WEIGHTS", "").split(",") if x.strip()]
 _COLS = ("y", "q05", "q50", "q95", "logpdf", "crps")
 
 
@@ -537,7 +546,94 @@ def _ratio(cm, cb):
     return cm / cb if (cb and np.isfinite(cb) and cb > 0 and np.isfinite(cm)) else None
 
 
+def main_weighted():
+    """CANON_WEIGHTS: one table over a lead study, each step scored by the weighted
+    sum over leads (see WEIGHTS)."""
+    K = len(WEIGHTS)
+    w = np.asarray(WEIGHTS, float)
+    if np.any(w < 0) or w.sum() <= 0:
+        raise SystemExit("CANON_WEIGHTS must be nonnegative with a positive sum")
+    w = w / w.sum()
+    stores = []
+    for j in range(1, K + 1):
+        paths = sorted(glob.glob(os.path.join(PREDS, f"h{j}", "*__*.csv")))
+        if not paths:
+            raise SystemExit(f"no lead-{j} files under {PREDS}/h{j}")
+        s = load_files(paths)
+        stores.append({(st, se, re.sub(r"\(k\d+\)$", "", m)): d for (st, se, m), d in s.items()})
+    # a cell is scored only if every lead has it with the same step count
+    keys = [k for k in stores[0] if all(k in s and len(s[k]["logpdf"]) == len(stores[0][k]["logpdf"])
+                                        for s in stores[1:])]
+    dead = set()
+    if MIN_DISTINCT > 0:
+        nd = {}
+        for (st, se, _m) in keys:
+            y = stores[0][(st, se, _m)]["y"]
+            nd[(st, se)] = max(nd.get((st, se), 0), len(np.unique(y[np.isfinite(y)])))
+        dead = {k for k, v in nd.items() if v < MIN_DISTINCT}
+        print(f"[summarize] CANON_MIN_DISTINCT={MIN_DISTINCT}: dropped series with fewer distinct outcomes: "
+              f"{dict(sorted(collections.Counter(st for st, _ in dead).items()))}", flush=True)
+    cells = {}
+    for k in keys:
+        if (k[0], k[1]) in dead:
+            continue
+        ds = [s[k] for s in stores]
+        ll = sum(wj * np.maximum(np.asarray(d["logpdf"], float), -20.0) for wj, d in zip(w, ds))
+        cr = sum(wj * np.asarray(d["crps"], float) for wj, d in zip(w, ds))
+        hit = cnt = med = 0.0
+        for wj, d in zip(w, ds):
+            y, lo, md, hi = (np.asarray(d[c], float) for c in ("y", "q05", "q50", "q95"))
+            ok = np.isfinite(y) & np.isfinite(lo) & np.isfinite(hi) & np.isfinite(md)
+            hit += wj * np.sum((y >= lo) & (y <= hi) & ok)
+            med += wj * np.sum((y <= md) & ok)
+            cnt += wj * np.sum(ok)
+        cells[k] = (ll, cr, hit, med, cnt)
+    studies = sorted({k[0] for k in cells})
+    methods = sorted({k[2] for k in cells})
+    with open(os.path.join(OUT, f"canonical_summary_vs_laplace{SUFFIX}.csv"), "w", newline="") as fh:
+        wr = csv.writer(fh)
+        wr.writerow(["study", "model", "n_series", "win", "draw", "loss",
+                     "med_dLL", "q25_dLL", "q75_dLL", "med_crps_ratio"])
+        for study in studies:
+            for m in methods:
+                if m == BASELINE:
+                    continue
+                ser = sorted(se for (st, se, mm) in cells if st == study and mm == m
+                             and (st, se, BASELINE) in cells)
+                if not ser:
+                    continue
+                rec = {"A": 0, "draw": 0, "B": 0}
+                dlls, ratios = [], []
+                for se in ser:
+                    a, b = cells[(study, se, m)], cells[(study, se, BASELINE)]
+                    v, *_ = P.dm_contest(a[0], b[0])
+                    rec[v] += 1
+                    dlls.append(_series_mean(a[0]) - _series_mean(b[0]))
+                    r = _ratio(_series_mean(a[1]), _series_mean(b[1]))
+                    if r is not None:
+                        ratios.append(r)
+                dlls = np.asarray(dlls, float)
+                wr.writerow([study, m, len(ser), rec["A"], rec["draw"], rec["B"],
+                             f"{np.nanmedian(dlls):.4f}", f"{np.nanpercentile(dlls, 25):.4f}",
+                             f"{np.nanpercentile(dlls, 75):.4f}",
+                             f"{np.nanmedian(ratios):.4f}" if ratios else ""])
+    with open(os.path.join(OUT, f"canonical_summary_coverage{SUFFIX}.csv"), "w", newline="") as fh:
+        wr = csv.writer(fh)
+        wr.writerow(["study", "method", "n_steps", "cov_central90", "cal_median"])
+        for study in studies:
+            for m in methods:
+                tot = [c for (st, _se, mm), c in cells.items() if st == study and mm == m]
+                n = sum(c[4] for c in tot)
+                if n:
+                    wr.writerow([study, m, int(round(n)), f"{sum(c[2] for c in tot) / n:.4f}",
+                                 f"{sum(c[3] for c in tot) / n:.4f}"])
+    print(f"[summarize] leads 1..{K} weighted; {len(cells)} (study,series,method) cells; "
+          f"studies={studies}; methods={methods}", flush=True)
+
+
 def main():
+    if WEIGHTS:
+        return main_weighted()
     if os.environ.get("CANON_LOADER", "") in ("full", "csv"):
         return main_full()
     paths = sorted(glob.glob(os.path.join(PREDS, "*__*.csv")))
