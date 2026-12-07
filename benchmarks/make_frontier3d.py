@@ -265,7 +265,7 @@ def main():
   var grPlane = gr ? {{ type: 'surface', x: plane.x, y: plane.y, z: [[gr.med_dll, gr.med_dll], [gr.med_dll, gr.med_dll]],
     showscale: false, opacity: 0.12, colorscale: [[0, '#5cc98a'], [1, '#5cc98a']], hoverinfo: 'skip', name: 'granger level' }} : null;
   var layout = {{
-    margin: {{ l: 0, r: 0, t: 10, b: 0 }}, height: 520, showlegend: true,
+    margin: {{ l: 0, r: 0, t: 10, b: 0 }}, height: Math.max(640, Math.round(window.innerHeight * 0.82)), showlegend: true,
     legend: {{ x: 0, y: 1, orientation: 'h', font: {{ size: 12 }} }},
     paper_bgcolor: 'rgba(0,0,0,0)',
     scene: {{
@@ -283,7 +283,7 @@ def main():
     if (csp) traces.splice(1, 0, cspPlane), traces.push(trace('conformal', '#e3b505', 'cross'));
     if (gr) traces.splice(1, 0, grPlane);
     Plotly.newPlot(el, traces, layout,
-      {{ displayModeBar: false, responsive: true }});
+      {{ displayModeBar: true, displaylogo: false, responsive: true, modeBarButtons: [['resetCameraDefault3d', 'orbitRotation', 'pan3d', 'zoom3d']] }});
   }}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
 }})();
