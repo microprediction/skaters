@@ -19,6 +19,7 @@ Frequency is verified per series from the cached dates (median day gap), not
 trusted from the tag. Use iter_arm(name) -> yields (sid, title, changes).
 """
 from __future__ import annotations
+import collections
 import csv
 import io
 import json
@@ -42,7 +43,15 @@ ARMS = {
     "null-t4":      dict(m=5, gap=None, min_changes=500, test=300),
     "null-laplace": dict(m=5, gap=None, min_changes=500, test=300),
     "perm-daily":   dict(m=5, gap=None, min_changes=500, test=300),
+    # US Treasury Daily Treasury Statement (Fiscal Data API, public domain): each
+    # deposit and withdrawal line of the Treasury General Account, each public-debt
+    # cash issue and redemption line, and the account's closing balance. Business
+    # days. Lines are taken from DTS_START (the October 2021 redesign gave today's
+    # line names); a line absent on a statement date is a zero flow that day.
+    "daily-fiscal": dict(m=5, gap=None, min_changes=500, test=300),
 }
+DTS_START = os.environ.get("DTS_START", "2021-10-01")
+_DTS_API = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/"
 NULL_N = int(os.environ.get("NULL_N", 500))       # daily econ series each null copies
 
 _M4_URL = ("https://raw.githubusercontent.com/Mcompetitions/M4-methods/"
@@ -92,6 +101,78 @@ def _iter_fred(arm, limit):
         if len(ch) >= min_ch:
             n += 1
             yield sid, meta.get("title", ""), ch
+
+
+def _dts_table(table, fields):
+    """Every row of one DTS table from DTS_START, cached as JSON under the FRED cache."""
+    import time
+    path = os.path.join(fred._CACHE, "dts", f"{table}_{DTS_START}.json")
+    if os.path.exists(path):
+        return json.load(open(path))
+    rows, page = [], 1
+    while True:
+        url = (f"{_DTS_API}{table}?filter=record_date:gte:{DTS_START}&sort=record_date"
+               f"&fields={','.join(fields)}&page%5Bsize%5D=10000&page%5Bnumber%5D={page}")
+        with urllib.request.urlopen(url, timeout=120) as r:
+            js = json.load(r)
+        rows += js["data"]
+        if page >= js["meta"]["total-pages"]:
+            break
+        page += 1
+        time.sleep(0.3)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    json.dump(rows, open(path, "w"))
+    return rows
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _iter_dts():
+    """Daily Treasury Statement lines as (sid, title, changes). Flow lines fill a
+    statement date with no row as zero; the closing balance is a level."""
+    import re
+    min_ch = ARMS["daily-fiscal"]["min_changes"]
+    flows = collections.defaultdict(dict)
+    dates = set()
+    for r in _dts_table("deposits_withdrawals_operating_cash",
+                        ["record_date", "transaction_type", "transaction_catg", "transaction_today_amt"]):
+        dates.add(r["record_date"])
+        catg = r["transaction_catg"] if r["transaction_catg"] not in (None, "null", "") else "Total"
+        v = _num(r["transaction_today_amt"])
+        if v is not None:
+            key = ("TGA " + r["transaction_type"], catg)
+            flows[key][r["record_date"]] = flows[key].get(r["record_date"], 0.0) + v
+    for r in _dts_table("public_debt_transactions",
+                        ["record_date", "transaction_type", "security_market", "security_type",
+                         "security_type_desc", "transaction_today_amt"]):
+        dates.add(r["record_date"])
+        desc = " ".join(x for x in (r.get("security_market"), r.get("security_type"), r.get("security_type_desc"))
+                        if x not in (None, "null", ""))
+        v = _num(r["transaction_today_amt"])
+        if v is not None:
+            key = ("Public debt " + r["transaction_type"], desc)
+            flows[key][r["record_date"]] = flows[key].get(r["record_date"], 0.0) + v
+    days = sorted(dates)
+    for (kind, catg), by in sorted(flows.items()):
+        levels = [(d, by.get(d, 0.0)) for d in days if d >= min(by)]
+        ch = fred._to_changes(levels)
+        if len(ch) >= min_ch:
+            sid = "DTS_" + re.sub(r"[^A-Za-z0-9]+", "_", f"{kind}_{catg}").strip("_")
+            yield sid, f"Daily Treasury Statement, {kind}: {catg} ($M)", ch
+    bal = {}
+    for r in _dts_table("operating_cash_balance", ["record_date", "account_type", "open_today_bal"]):
+        if "Closing Balance" in (r.get("account_type") or ""):
+            v = _num(r["open_today_bal"])
+            if v is not None:
+                bal[r["record_date"]] = v
+    ch = fred._to_changes(sorted(bal.items()))
+    if len(ch) >= min_ch:
+        yield "DTS_TGA_Closing_Balance", "Daily Treasury Statement, Treasury General Account closing balance ($M)", ch
 
 
 def _iter_m4_hourly():
@@ -159,6 +240,8 @@ def iter_arm(arm, limit=1000):
         yield from _iter_null(arm)
     elif arm == "m4-hourly":
         yield from _iter_m4_hourly()
+    elif arm == "daily-fiscal":
+        yield from _iter_dts()
     else:
         yield from _iter_fred(arm, limit)
 
