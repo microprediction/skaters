@@ -627,6 +627,36 @@ def main_weighted():
                 if n:
                     wr.writerow([study, m, int(round(n)), f"{sum(c[2] for c in tot) / n:.4f}",
                                  f"{sum(c[3] for c in tot) / n:.4f}"])
+
+    def pair(a, b):
+        v, *_ = P.dm_contest(a[0], b[0])
+        return ({"A": "W", "B": "L"}.get(v, "D"), _series_mean(a[0]) - _series_mean(b[0]),
+                _ratio(_series_mean(a[1]), _series_mean(b[1])))
+
+    if PER_SERIES:
+        # the same schema as the k=1 file; in90 and n_steps are the lead-weighted counts
+        # times 1000, rounded, so their ratio is the weighted coverage
+        with open(os.path.join(OUT, f"canonical_per_series{SUFFIX}.csv"), "w", newline="") as fh:
+            wr = csv.writer(fh)
+            wr.writerow(["study", "series", "model", "verdict", "dLL", "crps_ratio", "in90", "n_steps"])
+            for (st, se, m), c in sorted(cells.items()):
+                if m == BASELINE:
+                    wr.writerow([st, se, m, "base", "0", "1", int(round(1000 * c[2])), int(round(1000 * c[4]))])
+                elif (st, se, BASELINE) in cells and (not PER_SERIES_MODELS or m in PER_SERIES_MODELS):
+                    v, dll, r = pair(c, cells[(st, se, BASELINE)])
+                    wr.writerow([st, se, m, v, f"{dll:.4f}", "" if r is None else f"{r:.4f}",
+                                 int(round(1000 * c[2])), int(round(1000 * c[4]))])
+    if PAIRS:
+        with open(os.path.join(OUT, f"canonical_pairs{SUFFIX}.csv"), "w", newline="") as fh:
+            wr = csv.writer(fh)
+            wr.writerow(["study", "series", "a", "b", "verdict", "dLL", "crps_ratio"])
+            for study in studies:
+                for i, a in enumerate(PAIRS):
+                    for b in PAIRS[i + 1:]:
+                        for se in sorted(se for (st, se, mm) in cells if st == study and mm == a
+                                         and (st, se, b) in cells):
+                            v, dll, r = pair(cells[(study, se, a)], cells[(study, se, b)])
+                            wr.writerow([study, se, a, b, v, f"{dll:.4f}", "" if r is None else f"{r:.4f}"])
     print(f"[summarize] leads 1..{K} weighted; {len(cells)} (study,series,method) cells; "
           f"studies={studies}; methods={methods}", flush=True)
 

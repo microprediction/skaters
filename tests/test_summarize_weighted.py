@@ -75,3 +75,18 @@ def test_one_lead_matches_the_ordinary_summary(tmp_path):
     assert vs_w["M"] == dict(vs_o["M(k2)"], model="M")
     assert cov_w["M"] == dict(cov_o["M(k2)"], method="M")
     assert cov_w["laplace"] == cov_o["laplace"]
+
+
+def test_weighted_pairs_and_per_series(tmp_path):
+    _store(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    _summary({"CANON_PREDS": str(tmp_path), "CANON_WEIGHTS": "3,1", "CANON_PER_SERIES": "1",
+              "CANON_PAIRS": "M,laplace", "CANON_CACHE": str(tmp_path / "c")}, out)
+    pr = list(csv.DictReader(open(out / "canonical_pairs.csv")))
+    assert len(pr) == 1 and pr[0]["a"] == "M" and abs(float(pr[0]["dLL"]) - 0.2125) < 1e-4
+    ps = {r["model"]: r for r in csv.DictReader(open(out / "canonical_per_series.csv"))}
+    assert abs(float(ps["M"]["dLL"]) - 0.2125) < 1e-4
+    # weighted coverage as a ratio of scaled counts: (0.75 * 10 + 0.25 * 3) / 10
+    assert abs(int(ps["M"]["in90"]) / int(ps["M"]["n_steps"]) - 0.825) < 1e-6
+    assert abs(int(ps["laplace"]["in90"]) / int(ps["laplace"]["n_steps"]) - 0.6) < 1e-6
