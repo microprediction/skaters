@@ -131,6 +131,8 @@ MODELS = {
     "Moirai-1.0-R-small(native)": (".venv-moirai2", "C", {}),
     "Moirai-1.1-R-small(native)": (".venv-moirai2", "C", {}),
     "Moirai-MoE-small(native)":   (".venv-moirai2", "C", {}),
+    "Lag-Llama(native)":          (".venv-lagllama", "C", {}),        # foundationalprediction #31
+    "Toto-Open-Base-1.0(native)": (".venv-toto1", "C", {}),           # foundationalprediction #35
     "PathFM-300M":             (".venv-pathfm", "C", {}),
     "PathFM-300M(q21)":        (".venv-pathfm", "C", {}),
     "PatchTST-FM-r2(q99)":  (".venv-patchtstfm", "C", {}),

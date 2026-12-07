@@ -1020,6 +1020,102 @@ def moirai1_native(ch, name="moirai-1.1-R-small"):
         print(f"  {name} failed: {e}", flush=True); return None
 
 
+# Lag-Llama (Rasul et al. 2023; Apache-2.0), source pinned in lagllama_requirements.lock,
+# weights pinned below. Decoder-only with lagged inputs (lags up to 1,092 steps) and a
+# Student-t head, so the score is that t density. Run as its README directs for a longer
+# context: context_length=CTX with linear RoPE scaling by (CTX + 1) / 32. The checkpoint
+# expects calendar features; the cache holds changes without dates, so each window gets a
+# regular calendar at the panel's frequency (D, W, M or H) ending on a fixed date. History
+# shorter than CTX + 1,092 is left-padded and marked unobserved, as the gluonts pipeline does.
+LAGLLAMA_REVISION = "72dcfc29da106acfe38250a60f4ae29d1e56a3d9"
+_LAGLLAMA_FREQ = {"daily": "D", "weekly": "W", "monthly": "M", "m4-hourly": "H"}
+_lagllama = {}
+
+
+def lagllama_native(ch):
+    try:
+        import pandas as pd
+        import torch
+        from gluonts.time_feature import time_features_from_frequency_str
+        if "m" not in _lagllama:
+            from huggingface_hub import hf_hub_download
+            from lag_llama.gluon.estimator import LagLlamaEstimator
+            path = hf_hub_download("time-series-foundation-models/Lag-Llama", "lag-llama.ckpt",
+                                   revision=LAGLLAMA_REVISION)
+            a = torch.load(path, map_location="cpu", weights_only=False)["hyper_parameters"]["model_kwargs"]
+            est = LagLlamaEstimator(
+                ckpt_path=path, prediction_length=1, context_length=CTX, input_size=a["input_size"],
+                n_layer=a["n_layer"], n_embd_per_head=a["n_embd_per_head"], n_head=a["n_head"],
+                scaling=a["scaling"], time_feat=a["time_feat"],
+                rope_scaling={"type": "linear", "factor": max(1.0, (CTX + 1) / a["context_length"])},
+                batch_size=TEST, num_parallel_samples=NATIVE_SAMPLES, device=torch.device("cpu"))
+            lm = est.create_lightning_module().eval()
+            _lagllama["m"] = lm.model
+            _lagllama["L"] = CTX + max(lm.model.lags_seq)
+        model, L = _lagllama["m"], _lagllama["L"]
+        freq = _LAGLLAMA_FREQ[os.environ.get("ARM_CORPUS", "daily")]
+        idx = pd.period_range(end=pd.Period("2020-12-31", freq=freq), periods=L + 1, freq=freq)
+        tf = np.vstack([f(idx) for f in time_features_from_frequency_str("S")]).T.astype(np.float32)   # [L+1, F]
+        n = len(ch); start = n - TEST
+        y = np.asarray(ch[start:], float)
+        past = np.zeros((TEST, L), np.float32); obs = np.zeros((TEST, L), np.float32)
+        for i, t in enumerate(range(start, n)):
+            h = np.asarray(ch[max(0, t - L):t], np.float32)
+            past[i, L - len(h):] = h; obs[i, L - len(h):] = 1.0
+        ptf = torch.tensor(np.broadcast_to(tf[:L], (TEST, L, tf.shape[1])).copy())
+        ftf = torch.tensor(np.broadcast_to(tf[L:], (TEST, 1, tf.shape[1])).copy())
+        with torch.no_grad():
+            params, loc, scale = model(past_target=torch.tensor(past), past_observed_values=torch.tensor(obs),
+                                       past_time_feat=ptf, future_time_feat=ftf)
+            distr = model.distr_output.distribution([p[:, -1:] for p in params], loc, scale)
+            lp = distr.log_prob(torch.tensor(y, dtype=torch.float32).unsqueeze(-1))[:, 0].double().numpy()
+            sm = distr.sample(torch.Size((NATIVE_SAMPLES,)))[:, :, 0].T.double().numpy()   # [B, S]
+        if not (np.all(np.isfinite(lp)) and np.all(np.isfinite(sm))):
+            raise ValueError("Lag-Llama produced a nonfinite density or draw")
+        return [NativeDensity(y[i], lp[i], sm[i]) for i in range(TEST)]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  lag-llama failed: {e}", flush=True); return None
+
+
+# Toto-Open-Base-1.0 (Datadog; Apache-2.0; 151M), toto-ts 0.2.0 pinned in
+# toto1_requirements.lock. Decoder over 64-step patches with a Student-t mixture head,
+# so the score is that mixture's density. One forward pass on a CTX context (a whole
+# number of patches); the output at the last patch is the predictive for the next
+# patch, and its first position is the next step. Scaling as the vendor's forecaster
+# does it (scaling_prefix_length = the context length).
+TOTO1_REVISION = "0411ceb27bdf7fc3e4892e99edc8ad08192dc3c5"
+_toto1 = {}
+
+
+def toto1_native(ch):
+    try:
+        import torch
+        from toto.inference.forecaster import TotoForecaster
+        if "m" not in _toto1:
+            from toto.model.toto import Toto
+            _toto1["m"] = Toto.from_pretrained("Datadog/Toto-Open-Base-1.0", revision=TOTO1_REVISION).eval()
+        bb = _toto1["m"].model
+        p = int(bb.patch_embed.stride)
+        if CTX % p:
+            raise ValueError(f"context {CTX} is not a whole number of {p}-step patches")
+        n = len(ch); start = n - TEST
+        y = np.asarray(ch[start:], float)
+        x = torch.tensor(np.stack([ch[t - CTX:t] for t in range(start, n)]), dtype=torch.float32).unsqueeze(1)
+        with torch.no_grad():
+            base, loc, scale = bb(inputs=x, input_padding_mask=torch.ones_like(x, dtype=torch.bool),
+                                  id_mask=torch.zeros_like(x), kv_cache=None, scaling_prefix_length=CTX)
+            distr = TotoForecaster.create_affine_transformed(base, loc, scale)
+            val = torch.zeros_like(distr.mean)
+            val[:, 0, -p] = torch.tensor(y, dtype=torch.float32)
+            lp = distr.log_prob(val)[:, 0, -p].double().numpy()
+            sm = distr.sample(torch.Size((NATIVE_SAMPLES,)))[:, :, 0, -p].T.double().numpy()   # [B, S]
+        if not (np.all(np.isfinite(lp)) and np.all(np.isfinite(sm))):
+            raise ValueError("Toto 1.0 produced a nonfinite density or draw")
+        return [NativeDensity(y[i], lp[i], sm[i]) for i in range(TEST)]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  toto1 failed: {e}", flush=True); return None
+
+
 # TinyCast (RAWS Labs; weights on the Hub 2026-07-27, arXiv:2608.15767
 # submitted 2026-08-16; issue #329). 146,505 parameters, attention-free:
 # dilated causal Conv1d encoder, a periodogram phase prior, nine-decile
@@ -4301,7 +4397,9 @@ def make_registry(h=1):
         # native-density arms (one step only): the model's own mixture density, no reconstruction
         **({"Moirai-1.0-R-small(native)": lambda ch: moirai1_native(ch, "moirai-1.0-R-small"),
             "Moirai-1.1-R-small(native)": lambda ch: moirai1_native(ch, "moirai-1.1-R-small"),
-            "Moirai-MoE-small(native)": lambda ch: moirai1_native(ch, "moirai-moe-1.0-R-small")}
+            "Moirai-MoE-small(native)": lambda ch: moirai1_native(ch, "moirai-moe-1.0-R-small"),
+            "Lag-Llama(native)": lambda ch: lagllama_native(ch),
+            "Toto-Open-Base-1.0(native)": lambda ch: toto1_native(ch)}
            if h == 1 else {}),
         "TinyCast":    lambda ch: tinycast_dists(ch, h),   # #329
         "TinyCast(flip)": lambda ch: tinycast_dists(ch, h, force_flip_invariance=True),   # as published on GIFT-Eval
