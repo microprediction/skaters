@@ -37,6 +37,10 @@
   var csp = P.filter(function (p) { return p.group === 'conformal'; })[0];
   var cspPlane = csp ? { type: 'surface', x: plane.x, y: plane.y, z: [[csp.med_dll, csp.med_dll], [csp.med_dll, csp.med_dll]],
     showscale: false, opacity: 0.14, colorscale: [[0, '#e3b505'], [1, '#e3b505']], hoverinfo: 'skip', name: 'CSP level' } : null;
+  // the granger plane: the trained laplace's level
+  var gr = P.filter(function (p) { return p.name.indexOf('granger') === 0; })[0];
+  var grPlane = gr ? { type: 'surface', x: plane.x, y: plane.y, z: [[gr.med_dll, gr.med_dll], [gr.med_dll, gr.med_dll]],
+    showscale: false, opacity: 0.12, colorscale: [[0, '#0e7490'], [1, '#0e7490']], hoverinfo: 'skip', name: 'granger level' } : null;
   var layout = {
     margin: { l: 0, r: 0, t: 10, b: 0 }, height: 520, showlegend: true,
     legend: { x: 0, y: 1, orientation: 'h', font: { size: 12 } },
@@ -54,6 +58,7 @@
     if (!el || typeof Plotly === 'undefined') return;
     var traces = [plane, stems, trace('fm', '#8f84ff', 'circle'), trace('classical', '#e09b2d', 'square'), trace('laplace', '#1a8c4a', 'diamond')];
     if (csp) traces.splice(1, 0, cspPlane), traces.push(trace('conformal', '#e3b505', 'cross'));
+    if (gr) traces.splice(1, 0, grPlane);
     Plotly.newPlot(el, traces, layout,
       { displayModeBar: false, responsive: true });
   }
