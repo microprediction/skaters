@@ -70,7 +70,7 @@
     if (csp) traces.splice(1, 0, cspPlane), traces.push(trace('conformal', '#e3b505', 'cross'));
     if (gr) traces.splice(1, 0, grPlane);
     Plotly.newPlot(el, traces, layout,
-      { displayModeBar: true, displaylogo: false, responsive: true, scrollZoom: false, modeBarButtons: [['resetCameraDefault3d', 'orbitRotation']] });
+      { displayModeBar: true, displaylogo: false, responsive: true, scrollZoom: true, modeBarButtons: [['resetCameraDefault3d', 'orbitRotation', 'pan3d', 'zoom3d']] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
 })();
