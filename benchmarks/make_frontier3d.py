@@ -336,7 +336,17 @@ def main():
   var gr = P.filter(function (p) {{ return p.name.indexOf('granger') === 0; }})[0];
   var grPlane = gr ? {{ type: 'surface', x: plane.x, y: plane.y, z: [[gr.med_dll, gr.med_dll], [gr.med_dll, gr.med_dll]],
     showscale: false, opacity: 0.12, colorscale: [[0, '#5cc98a'], [1, '#5cc98a']], hoverinfo: 'skip', name: 'granger level' }} : null;
+  // zoom by narrowing the vertical range, not by moving the camera, so the axes stay in view
+  function zr(lo, hi) {{ return {{ 'scene.zaxis.range': [lo, hi] }}; }}
+  var zoomMenu = [{{ type: 'buttons', direction: 'right', x: 1, xanchor: 'right', y: 1.0, yanchor: 'top',
+    pad: {{ t: 4, r: 4 }}, showactive: true, font: {{ size: 12 }},
+    buttons: [
+      {{ label: 'All', method: 'relayout', args: [zr(z0, z1)] }},
+      {{ label: 'Above -0.1', method: 'relayout', args: [zr(-0.1, z1)] }},
+      {{ label: 'Near laplace (\\u00b10.06)', method: 'relayout', args: [zr(-0.06, Math.max(0.06, z1))] }}
+    ] }}];
   var layout = {{
+    updatemenus: zoomMenu,
     margin: {{ l: 0, r: 0, t: 10, b: 0 }}, height: Math.max(640, Math.round(window.innerHeight * 0.82)), showlegend: true,
     legend: {{ x: 0, y: 1, orientation: 'h', font: {{ size: 12 }} }},
     paper_bgcolor: 'rgba(0,0,0,0)',
@@ -355,7 +365,7 @@ def main():
     if (csp) traces.splice(1, 0, cspPlane), traces.push(trace('conformal', '#e3b505', 'cross'));
     if (gr) traces.splice(1, 0, grPlane);
     Plotly.newPlot(el, traces, layout,
-      {{ displayModeBar: true, displaylogo: false, responsive: true, modeBarButtons: [['resetCameraDefault3d', 'orbitRotation', 'pan3d', 'zoom3d']] }});
+      {{ displayModeBar: true, displaylogo: false, responsive: true, scrollZoom: false, modeBarButtons: [['resetCameraDefault3d', 'orbitRotation']] }});
   }}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render); else render();
 }})();

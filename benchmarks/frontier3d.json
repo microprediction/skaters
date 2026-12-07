@@ -6,13 +6,7 @@
    "weekly:econ",
    "monthly:econ"
   ],
-  "below_csp": [
-   "Kairos",
-   "PatchTST-FM",
-   "Tabby",
-   "TimeSSM-2.5M",
-   "Yug"
-  ],
+  "below_csp": [],
   "perf_meta": {
    "version": "0.16.0",
    "commit": "4fa186b",
