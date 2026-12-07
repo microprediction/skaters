@@ -1053,7 +1053,8 @@ def lagllama_native(ch):
             _lagllama["m"] = lm.model
             _lagllama["L"] = CTX + max(lm.model.lags_seq)
         model, L = _lagllama["m"], _lagllama["L"]
-        freq = _LAGLLAMA_FREQ[os.environ.get("ARM_CORPUS", "daily")]
+        arm = os.environ.get("ARM_CORPUS", "daily")
+        freq = _LAGLLAMA_FREQ.get(arm) or _LAGLLAMA_FREQ.get(arm.split("-")[0], "D")   # daily-* panels: business days
         idx = pd.period_range(end=pd.Period("2020-12-31", freq=freq), periods=L + 1, freq=freq)
         tf = np.vstack([f(idx) for f in time_features_from_frequency_str("S")]).T.astype(np.float32)   # [L+1, F]
         n = len(ch); start = n - TEST
