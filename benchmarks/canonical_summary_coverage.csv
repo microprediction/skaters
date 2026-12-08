@@ -64,8 +64,8 @@ daily:econ,Kumo-small-clf8,130688,0.9196,0.5227
 daily:econ,Kumo-small-reg(q21),130688,0.8885,0.4904
 daily:econ,Kumo-small-reg(q99),130688,0.8849,0.4908
 daily:econ,Lag-Llama(native),130688,0.8829,0.4951
-daily:econ,Moirai-1.0-R-small(native),128320,0.8827,0.4851
-daily:econ,Moirai-1.1-R-small(native),128256,0.8977,0.4993
+daily:econ,Moirai-1.0-R-small(native),128576,0.8827,0.4851
+daily:econ,Moirai-1.1-R-small(native),128576,0.8978,0.4993
 daily:econ,Moirai-2.0-small,130688,0.8160,0.5063
 daily:econ,Moirai-2.0-small(wide),130688,0.8729,0.5067
 daily:econ,Moirai-MoE-small(native),130688,0.8862,0.4971
@@ -154,7 +154,8 @@ daily:econ,Toto2-1B,130688,0.8195,0.4928
 daily:econ,Toto2-1B(wide),130688,0.8780,0.4918
 daily:econ,Toto2-2.5B,130688,0.8208,0.4987
 daily:econ,Toto2-2.5B(wide),130688,0.8793,0.4982
-daily:econ,Toto2-2.5B(wide)+roll,2304,0.8989,0.5304
+daily:econ,Toto2-2.5B(wide)+nexcp,11968,0.9011,0.5053
+daily:econ,Toto2-2.5B(wide)+roll,11968,0.9007,0.5152
 daily:econ,Toto2-22m,130688,0.8143,0.4983
 daily:econ,Toto2-22m(wide),130688,0.8735,0.4975
 daily:econ,Toto2-313m,130688,0.8163,0.4895
@@ -292,8 +293,8 @@ daily:price,Kumo-small-clf8,555840,0.9527,0.5183
 daily:price,Kumo-small-reg(q21),555840,0.8916,0.5207
 daily:price,Kumo-small-reg(q99),555840,0.8878,0.5205
 daily:price,Lag-Llama(native),555840,0.8428,0.4869
-daily:price,Moirai-1.0-R-small(native),474624,0.8647,0.4864
-daily:price,Moirai-1.1-R-small(native),473728,0.8813,0.5063
+daily:price,Moirai-1.0-R-small(native),481536,0.8647,0.4863
+daily:price,Moirai-1.1-R-small(native),480512,0.8814,0.5063
 daily:price,Moirai-2.0-small,555840,0.8196,0.5099
 daily:price,Moirai-2.0-small(wide),555840,0.8804,0.5097
 daily:price,Moirai-MoE-small(native),555840,0.8850,0.5018
@@ -382,7 +383,8 @@ daily:price,Toto2-1B,555840,0.8182,0.5181
 daily:price,Toto2-1B(wide),555840,0.8793,0.5183
 daily:price,Toto2-2.5B,555840,0.8215,0.5191
 daily:price,Toto2-2.5B(wide),555840,0.8815,0.5187
-daily:price,Toto2-2.5B(wide)+roll,576,0.9323,0.5434
+daily:price,Toto2-2.5B(wide)+nexcp,3968,0.9191,0.5174
+daily:price,Toto2-2.5B(wide)+roll,3968,0.9204,0.5252
 daily:price,Toto2-22m,555840,0.8125,0.5173
 daily:price,Toto2-22m(wide),555840,0.8739,0.5171
 daily:price,Toto2-313m,555840,0.8174,0.5184
@@ -622,7 +624,8 @@ m4-hourly:econ,Toto2-1B,26496,0.8073,0.4969
 m4-hourly:econ,Toto2-1B(wide),26496,0.8710,0.4953
 m4-hourly:econ,Toto2-2.5B,26496,0.8213,0.5134
 m4-hourly:econ,Toto2-2.5B(wide),26496,0.8815,0.5133
-m4-hourly:econ,Toto2-2.5B(wide)+roll,3776,0.9129,0.5048
+m4-hourly:econ,Toto2-2.5B(wide)+nexcp,17216,0.9032,0.5028
+m4-hourly:econ,Toto2-2.5B(wide)+roll,17216,0.9026,0.5082
 m4-hourly:econ,Toto2-22m,26496,0.8247,0.5000
 m4-hourly:econ,Toto2-22m(wide),26496,0.8858,0.4986
 m4-hourly:econ,Toto2-313m,26496,0.7920,0.5199
@@ -861,8 +864,9 @@ monthly:econ,Toto2-1B,357248,0.8029,0.4959
 monthly:econ,Toto2-1B(wide),357248,0.8620,0.4938
 monthly:econ,Toto2-2.5B,357248,0.8055,0.4955
 monthly:econ,Toto2-2.5B(wide),357248,0.8640,0.4941
-monthly:econ,Toto2-2.5B(wide)+nexcp,6528,0.8964,0.4948
-monthly:econ,Toto2-2.5B(wide)+roll,13248,0.8918,0.4998
+monthly:econ,Toto2-2.5B(wide)+aci,17920,0.9046,0.4988
+monthly:econ,Toto2-2.5B(wide)+nexcp,19008,0.8953,0.4954
+monthly:econ,Toto2-2.5B(wide)+roll,19008,0.8921,0.4992
 monthly:econ,Toto2-22m,357248,0.8066,0.4950
 monthly:econ,Toto2-22m(wide),357248,0.8651,0.4934
 monthly:econ,Toto2-313m,357248,0.8059,0.4940
@@ -1127,8 +1131,9 @@ weekly:econ,Toto2-1B,162880,0.8154,0.4938
 weekly:econ,Toto2-1B(wide),162880,0.8695,0.4921
 weekly:econ,Toto2-2.5B,162880,0.8158,0.4945
 weekly:econ,Toto2-2.5B(wide),162880,0.8713,0.4938
-weekly:econ,Toto2-2.5B(wide)+nexcp,7872,0.8814,0.4849
-weekly:econ,Toto2-2.5B(wide)+roll,14848,0.8824,0.4958
+weekly:econ,Toto2-2.5B(wide)+aci,17472,0.8950,0.4979
+weekly:econ,Toto2-2.5B(wide)+nexcp,18816,0.8844,0.4960
+weekly:econ,Toto2-2.5B(wide)+roll,18816,0.8812,0.4988
 weekly:econ,Toto2-22m,162880,0.8213,0.4877
 weekly:econ,Toto2-22m(wide),162880,0.8735,0.4877
 weekly:econ,Toto2-313m,162880,0.8205,0.5016
