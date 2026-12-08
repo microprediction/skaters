@@ -217,23 +217,26 @@ _CF_BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preds", "_c
 def _fm_cached(arm, ch, k, sh):
     """The base model's k predictives for this series, from preds/_cf_base when an
     earlier wrapper job (each wrapper is its own week_study job) already made them."""
+    import fcntl
     import pickle
     import re
     d = os.path.join(_CF_BASE, re.sub(r"[^A-Za-z0-9.-]+", "_", arm))
     path = os.path.join(d, f"{sh[:20]}_{k}.pkl")
-    try:
-        with open(path, "rb") as fh:
-            return pickle.load(fh)
-    except (OSError, EOFError, pickle.UnpicklingError):
-        pass
-    out = _fm_steps(arm, ch, k)
-    if out is not None:
-        os.makedirs(d, exist_ok=True)
-        tmp = f"{path}.{os.getpid()}.tmp"
-        with open(tmp, "wb") as fh:
-            pickle.dump(out, fh)
-        os.replace(tmp, path)
-    return out
+    os.makedirs(d, exist_ok=True)
+    with open(path + ".lock", "w") as lk:            # one job computes, the others wait and read
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            with open(path, "rb") as fh:
+                return pickle.load(fh)
+        except (OSError, EOFError, pickle.UnpicklingError):
+            pass
+        out = _fm_steps(arm, ch, k)
+        if out is not None:
+            tmp = f"{path}.{os.getpid()}.tmp"
+            with open(tmp, "wb") as fh:
+                pickle.dump(out, fh)
+            os.replace(tmp, path)
+        return out
 
 
 def _fm_steps(arm, ch, k):
