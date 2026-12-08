@@ -49,7 +49,14 @@
       { label: 'All', method: 'relayout', args: [zr(z0, z1)] },
       { label: 'Above -0.1', method: 'relayout', args: [zr(-0.1, z1)] },
       { label: 'Near laplace (\u00b10.06)', method: 'relayout', args: [zr(-0.06, Math.max(0.06, z1))] }
-    ] }];
+    ] },
+    // camera distance by tap, for phones where pinch-zoom on a 3-D scene is unreliable
+    { type: 'buttons', direction: 'right', x: 0, xanchor: 'left', y: 0, yanchor: 'bottom',
+      pad: { b: 4, l: 4 }, showactive: true, font: { size: 12 },
+      buttons: [1, 0.7, 0.5].map(function (f, i) {
+        return { label: ['Wide', 'Closer', 'Closest'][i], method: 'relayout',
+                  args: [{ 'scene.camera.eye': { x: 1.8 * f, y: -1.45 * f, z: 0.42 * f } }] };
+      }) }];
   var layout = {
     updatemenus: zoomMenu,
     margin: { l: 0, r: 0, t: 10, b: 0 }, height: Math.max(640, Math.round(window.innerHeight * 0.82)), showlegend: true,
