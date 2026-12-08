@@ -46,6 +46,7 @@ Two kinds of arm, both scored through run_arm.py like every other arm.
 from __future__ import annotations
 
 import math
+import os
 
 import numpy as np
 
@@ -201,9 +202,67 @@ def _base(kind, ch, k):
     if key not in _memo:
         if any(x[2] != sh for x in _memo):            # a new series: forget the last one
             _memo.clear()
-        _memo[key] =(aa.laplace_dists(ch, 1, nsteps=k) if kind == "laplace"
-                      else aa.statsforecast_dists(ch, 1, "AutoARIMA", nsteps=k))
+        if kind == "laplace":
+            _memo[key] = aa.laplace_dists(ch, 1, nsteps=k)
+        elif kind == "arima":
+            _memo[key] = aa.statsforecast_dists(ch, 1, "AutoARIMA", nsteps=k)
+        else:                                            # a foundation model: its own arm, k steps,
+            _memo[key] = _fm_cached(kind, ch, k, sh)     # cached on disk so its four wrappers share it
     return _memo[key]
+
+
+_CF_BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preds", "_cf_base")
+
+
+def _fm_cached(arm, ch, k, sh):
+    """The base model's k predictives for this series, from preds/_cf_base when an
+    earlier wrapper job (each wrapper is its own week_study job) already made them."""
+    import pickle
+    import re
+    d = os.path.join(_CF_BASE, re.sub(r"[^A-Za-z0-9.-]+", "_", arm))
+    path = os.path.join(d, f"{sh[:20]}_{k}.pkl")
+    try:
+        with open(path, "rb") as fh:
+            return pickle.load(fh)
+    except (OSError, EOFError, pickle.UnpicklingError):
+        pass
+    out = _fm_steps(arm, ch, k)
+    if out is not None:
+        os.makedirs(d, exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "wb") as fh:
+            pickle.dump(out, fh)
+        os.replace(tmp, path)
+    return out
+
+
+def _fm_steps(arm, ch, k):
+    """The registry arm's predictives over the last k steps instead of TEST: the
+    adapters read TEST from foundation_study and arm_adapters at call time."""
+    import arm_adapters as aa
+    old = (fs.TEST, aa.TEST)
+    try:
+        fs.TEST = aa.TEST = k
+        return aa.make_registry(1)[arm](ch)
+    finally:
+        fs.TEST, aa.TEST = old
+
+
+# foundation-model bases for the wrappers (each runs in its own venv: week_study.MODELS)
+FM_BASES = ("Chronos-3-base(q103)", "TimeH2O-v1(wide)", "Timestral-209M(q21)",
+            "Toto2-2.5B(wide)", "Chronos-2")
+
+
+def fm_wrapped(ch, arm, method, h=1):
+    if h != 1:
+        return None
+    k = int(min(CAL + TEST, len(ch) - fs.CTX - 1))
+    if k < TEST + 32:
+        return None
+    base = _base(arm, ch, k)
+    if base is None or len(base) != k:
+        return None
+    return wrap(base, [float(v) for v in ch[-k:]], method)
 
 
 def _cal_steps(ch):
@@ -269,4 +328,7 @@ def registry(h=1):
         arms[f"laplace+{m}"] = lambda ch, m=m: laplace_wrapped(ch, m, h)
         arms[f"AutoARIMA+{m}"] = lambda ch, m=m: arima_wrapped(ch, m, h)
     arms["vovk-hist"] = lambda ch: histogram_dists(ch, h)
+    for base in FM_BASES:
+        for m in ("roll", "nexcp", "aci", "pid"):
+            arms[f"{base}+{m}"] = lambda ch, base=base, m=m: fm_wrapped(ch, base, m, h)
     return arms

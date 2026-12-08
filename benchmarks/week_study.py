@@ -250,6 +250,12 @@ MODELS = {
     "TiRex&lap":   (".venv-tirex",     "C", {}),
     "Chronos&lap": (".venv-chronos",   "C", {}),
 }
+# time-series conformal wrappers on foundation models (conformal_arms.FM_BASES): each
+# runs in its base model's venv; the base's forecasts are cached in preds/_cf_base so
+# the four wrappers of one base share a single run
+for _b in ("Chronos-3-base(q103)", "TimeH2O-v1(wide)", "Timestral-209M(q21)", "Toto2-2.5B(wide)", "Chronos-2"):
+    for _m in ("roll", "nexcp", "aci", "pid"):
+        MODELS[f"{_b}+{_m}"] = MODELS[_b]
 
 
 def enabled_models():
