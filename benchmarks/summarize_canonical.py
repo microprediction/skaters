@@ -57,6 +57,14 @@ PER_SERIES_MODELS = {m for m in os.environ.get("CANON_PER_SERIES_MODELS", "").sp
 # per-series Diebold-Mariano verdict and log-score gap the summary uses for
 # model vs laplace, so a page can let the reader choose the reference model.
 PAIRS = [m for m in os.environ.get("CANON_PAIRS", "").split(",") if m]
+# CANON_PAIR_REFS=<comma list> keeps only the pairs with at least one model in the
+# list (the models a page offers as reference), so the file grows with
+# len(PAIRS) * len(REFS) rather than len(PAIRS) squared. Unset: every pair.
+PAIR_REFS = {m for m in os.environ.get("CANON_PAIR_REFS", "").split(",") if m}
+
+
+def _pair_wanted(a, b):
+    return not PAIR_REFS or a in PAIR_REFS or b in PAIR_REFS
 if BASELINE != "laplace":
     SUFFIX = f"{SUFFIX}_vs_{BASELINE}"
 # CANON_MIN_DISTINCT=n drops a series unless its scored outcomes take at least n
@@ -292,6 +300,8 @@ def main_full():
                         have[m].add(s_)
                 for i, a in enumerate(PAIRS):
                     for b in PAIRS[i + 1:]:
+                        if not _pair_wanted(a, b):
+                            continue
                         for s_ in sorted(have[a] & have[b]):
                             da, db = store[(study, s_, a)], store[(study, s_, b)]
                             if len(da["logpdf"]) != len(db["logpdf"]):
@@ -653,6 +663,8 @@ def main_weighted():
             for study in studies:
                 for i, a in enumerate(PAIRS):
                     for b in PAIRS[i + 1:]:
+                        if not _pair_wanted(a, b):
+                            continue
                         for se in sorted(se for (st, se, mm) in cells if st == study and mm == a
                                          and (st, se, b) in cells):
                             v, dll, r = pair(cells[(study, se, a)], cells[(study, se, b)])
@@ -817,7 +829,7 @@ def main():
     if PAIRS:
         todo = [(study, a, bm) for study in sorted(live_studies)
                 for i, a in enumerate(PAIRS) for bm in PAIRS[i + 1:]
-                if (study, a) in groups and (study, bm) in groups]
+                if (study, a) in groups and (study, bm) in groups and _pair_wanted(a, bm)]
         psig = {t: json.dumps([_CACHE_VERSION, sigs[groups[(t[0], t[1])]], sigs[groups[(t[0], t[2])]]]) for t in todo}
         _run(_build_pair, [(st, a, bm, groups[(st, a)], groups[(st, bm)], psig[(st, a, bm)])
                            for (st, a, bm) in todo
