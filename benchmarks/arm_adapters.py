@@ -4453,6 +4453,8 @@ def make_registry(h=1):
         "Chronos-3-base(q103)":  lambda ch: chronos3_dists(ch, h, "base"),
         "Chronos-3-small(q103)": lambda ch: chronos3_dists(ch, h, "small"),
         "Chronos-3-large(q103)": lambda ch: chronos3_dists(ch, h, "large"),
+        "Chronos-3-mini(q103)":  lambda ch: chronos3_dists(ch, h, "mini"),
+        "Chronos-3-tiny(q103)":  lambda ch: chronos3_dists(ch, h, "tiny"),
         # PathFM 300M (Caltech and AWS): sample paths, as a KDE (as Sundial) and as 21 sample quantiles
         "PathFM-300M":      lambda ch: pathfm_dists(ch, h, "kde"),
         "PathFM-300M(q21)": lambda ch: pathfm_dists(ch, h, "q21"),
