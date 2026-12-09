@@ -459,7 +459,10 @@ MODELS = {
                    note="Run zero-shot on CPU with a fixed 128-length context, which the package left-pads "
                         "to its own window. Pretrained on abel-lab/Simons-Pretrain, synthetic series plus "
                         "real data; the published list has no FRED, FRED-MD or M4, and carries Monash "
-                        "copies. The four sizes score within 0.02 nats of each other on every stratum.",
+                        "copies. Its config (7 December 2026) states a knowledge cutoff of October 2026, "
+                        "August 2026 for economics, finance and sales, so training data can overlap the "
+                        "last months of the weekly and daily test windows. The four sizes score within "
+                        "0.02 nats of each other on every stratum.",
                    links=[
                         ("Model card (297M)", "https://huggingface.co/abel-lab/Simons-297M"),
                         ("Code", "https://github.com/Abel-ai-lab/Simons"),
