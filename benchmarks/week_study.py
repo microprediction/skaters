@@ -148,6 +148,7 @@ MODELS = {
     "TS-ICL(q99)":  (".venv-tsicl", "C", {}),
     "TS-ICL":       (".venv-tsicl", "C", {}),
     "TS-ICL(wide)": (".venv-tsicl", "C", {}),
+    "TS-ICL-v2(q99)": (".venv-tsicl2", "C", {}),
     "Kairos-50m":       (".venv-kairos", "C", {}),
     "Kairos-50m(wide)": (".venv-kairos", "C", {}),
     "Timer-S1":       (".venv-timers1", "C", {}),

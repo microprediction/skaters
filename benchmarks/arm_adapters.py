@@ -2671,10 +2671,14 @@ def citras_dists(ch, h=1, recon=None):
 # multiplies by 100 and tests exact float membership, so some levels (0.07) can
 # never be requested; the index lookup is replaced by "all trained levels".
 TSICL_REVISION = "19c94031439fb31f36ce395088ee50a6762d3774"
+# TS-ICL v2 (EDF, 2026-12-08; arXiv:2612.13610): 38.9M network, tsicl 0.3.0, same
+# 99-level head. v2's post-processing guesses non-negativity and integer data from
+# the context; both are switched off because the inputs are signed change series.
+TSICL2_REVISION = "9e2469fded6df5bc8a54164019c94be1288d8b55"
 _tsicl, _tsicl_memo = {}, {}
 
 
-def tsicl_quantiles_from_contexts(contexts, h=1):
+def tsicl_quantiles_from_contexts(contexts, h=1, version=1):
     """TS-ICL's 99 native quantiles at horizon ``h``: ``(levels, array (n, 99))``."""
     import torch
     from huggingface_hub import hf_hub_download
@@ -2682,11 +2686,14 @@ def tsicl_quantiles_from_contexts(contexts, h=1):
     values = np.ascontiguousarray(contexts, dtype=np.float32)
     if values.ndim != 2 or not np.all(np.isfinite(values)):
         raise ValueError("contexts must be a finite two-dimensional array")
-    key = (h, fs.TEST, hashlib.sha1(values.tobytes()).hexdigest())
+    key = (version, h, fs.TEST, hashlib.sha1(values.tobytes()).hexdigest())
     if key in _tsicl_memo:
         return _tsicl_memo[key]
     if "m" not in _tsicl:
-        path = hf_hub_download("taharnbl/TS-ICL", "tsicl-v1.ckpt", revision=TSICL_REVISION)
+        if version == 2:
+            path = hf_hub_download("taharnbl/TS-ICL", "tsicl-v2.ckpt", revision=TSICL2_REVISION)
+        else:
+            path = hf_hub_download("taharnbl/TS-ICL", "tsicl-v1.ckpt", revision=TSICL_REVISION)
         m = TSICL(model_path=path)
         t = m.forecaster.tf_icl
         n = int(t.nb_quantiles)
@@ -2694,8 +2701,9 @@ def tsicl_quantiles_from_contexts(contexts, h=1):
         _tsicl["m"] = m
         _tsicl["levels"] = [round(float(x), 6) for x in np.linspace(t.start_quantile, t.end_quantile, n)]
     m, levels = _tsicl["m"], _tsicl["levels"]
+    extra = dict(clip_nonnegative=False, integer_round=False) if version == 2 else {}
     _, q = m.forecast(torch.from_numpy(values), prediction_length=h, quantile_levels=[0.5] * len(levels),
-                      device=torch.device(DEVICE), squeeze_output=False)
+                      device=torch.device(DEVICE), squeeze_output=False, **extra)
     q = np.asarray(q.detach().cpu().numpy() if hasattr(q, "detach") else q, dtype=float)
     q = q.reshape(len(values), -1, len(levels))[:, h - 1, :]
     if not np.all(np.isfinite(q)):
@@ -2707,11 +2715,11 @@ def tsicl_quantiles_from_contexts(contexts, h=1):
     return levels, q
 
 
-def tsicl_dists(ch, h=1, arm="q9", recon=None):
+def tsicl_dists(ch, h=1, arm="q9", recon=None, version=1):
     """TS-ICL: ``arm="q99"`` native levels (fair), ``"q9"`` nine deciles."""
     try:
         source = ch if h == 1 else ch[:len(ch) - (h - 1)]
-        levels, quantiles = tsicl_quantiles_from_contexts(fs._ctx_batch(source), h=h)
+        levels, quantiles = tsicl_quantiles_from_contexts(fs._ctx_batch(source), h=h, version=version)
         return _native_or_decile_dists(levels, quantiles, "native" if arm == "q99" else "q9", recon)
     except Exception as e:                                 # noqa: BLE001
         print(f"  tsicl failed: {e}", flush=True); return None
@@ -4466,6 +4474,7 @@ def make_registry(h=1):
         "TS-ICL(q99)":  lambda ch: tsicl_dists(ch, h, "q99"),
         "TS-ICL":       lambda ch: tsicl_dists(ch, h, "q9"),
         "TS-ICL(wide)": lambda ch: tsicl_dists(ch, h, "q9", recon=_wide_recon()),
+        "TS-ICL-v2(q99)": lambda ch: tsicl_dists(ch, h, "q99", version=2),
         # Kairos 50M, nine deciles, tight and wide
         "Kairos-50m":       lambda ch: kairos_dists(ch, h, "50m"),
         "Kairos-50m(wide)": lambda ch: kairos_dists(ch, h, "50m", recon=_wide_recon()),
