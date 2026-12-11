@@ -171,12 +171,18 @@ REPO_OVERRIDES = {"Moirai-1.1-R-small(native)": "Salesforce--moirai-1.1-R-small"
 FILE_BYTES = {"TS-ICL(q99)": (219150987, "tsicl-v1.ckpt"),
               "TS-ICL-v2(q99)": (353545595, "tsicl-v2.ckpt"),
               "Kumo-large-reg(q99)": (862909259, "large/regressor.pt"),
-              "Kumo-small-reg(q99)": (113968523, "small/regressor.pt")}
+              "Kumo-small-reg(q99)": (113968523, "small/regressor.pt"),
+              "Fluxa-30K(wide)": (542040, "float.weights.h5"),
+              "Fluxa-30K-QAT(wide)": (549040, "qat.weights.h5"),
+              "Fluxa-6K(wide)": (195696, "float.weights.h5"),
+              "Fluxa-6K-QAT(wide)": (200064, "qat.weights.h5")}
 NAME_OVERRIDES = {"smooth-AutoMSARIMA": "smooth MSARIMA", "Moirai-MoE-small(native)": "Moirai-MoE small",
                   "Moirai-1.1-R-small(native)": "Moirai 1.1-R small", "Moirai-1.0-R-small(native)": "Moirai 1.0-R small",
                   "Chronos-3-tiny(q103)": "Chronos-3 (tiny)", "Chronos-3-mini(q103)": "Chronos-3 (mini)",
                   "Chronos-3-small(q103)": "Chronos-3 (small)", "Chronos-3-large(q103)": "Chronos-3 (large)",
-                  "TS-ICL-v2(q99)": "TS-ICL v2", "Fit2Mix~lap": "Fit2Mix + laplace"}
+                  "TS-ICL-v2(q99)": "TS-ICL v2", "Fit2Mix~lap": "Fit2Mix + laplace",
+                  "Fluxa-30K(wide)": "Fluxa-30K", "Fluxa-6K(wide)": "Fluxa-6K",
+                  "Fluxa-30K-QAT(wide)": "Fluxa-30K (QAT)", "Fluxa-6K-QAT(wide)": "Fluxa-6K (QAT)"}
 
 
 def _page_meta():

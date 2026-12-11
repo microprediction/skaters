@@ -1,5 +1,49 @@
 {
-  "meta": {
+ "meta": {
+  "version": "0.16.0",
+  "commit": "4fa186b",
+  "python": "3.11.15",
+  "machine": "Darwin arm64",
+  "torch_threads": 1,
+  "context": 256,
+  "horizon": 12,
+  "series": 64,
+  "date": "2026-10-28",
+  "groups": {
+   "timestral": {
+    "version": "0.16.0",
+    "commit": "4fa186b",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-10-28"
+   },
+   "t0": {
+    "version": "0.16.0",
+    "commit": "4fa186b",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-10-28"
+   },
+   "timesfm3": {
+    "version": "0.16.0",
+    "commit": "4fa186b",
+    "python": "3.14.6",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-10-28"
+   },
+   "sundial": {
     "version": "0.16.0",
     "commit": "4fa186b",
     "python": "3.11.15",
@@ -8,1498 +52,1526 @@
     "context": 256,
     "horizon": 12,
     "series": 64,
-    "date": "2026-10-28",
-    "groups": {
-      "timestral": {
-        "version": "0.16.0",
-        "commit": "4fa186b",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-10-28"
-      },
-      "t0": {
-        "version": "0.16.0",
-        "commit": "4fa186b",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-10-28"
-      },
-      "timesfm3": {
-        "version": "0.16.0",
-        "commit": "4fa186b",
-        "python": "3.14.6",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-10-28"
-      },
-      "sundial": {
-        "version": "0.16.0",
-        "commit": "4fa186b",
-        "python": "3.11.15",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-10-28"
-      },
-      "classical2": {
-        "version": "0.16.0",
-        "commit": "6c5da15",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-09"
-      },
-      "learned": {
-        "version": "0.16.0",
-        "commit": "6c5da15",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-09"
-      },
-      "timeh2o": {
-        "version": "0.16.0",
-        "commit": "6c5da15",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-09"
-      },
-      "chronos2": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.11.15",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-11"
-      },
-      "tirex2": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-11"
-      },
-      "ttm3": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-11"
-      },
-      "moirai2": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-11"
-      },
-      "tinycast": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-11"
-      },
-      "toto2": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-11"
-      },
-      "simons": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-16"
-      },
-      "ciproto": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-16"
-      },
-      "hirondel": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-16"
-      },
-      "iamtime": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-16"
-      },
-      "timessm": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-16"
-      },
-      "csp": {
-        "version": "0.16.0",
-        "commit": "6ae5e2a",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-11-16"
-      }
-    },
-    "arms": {
-      "Chronos-3-base(q103)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Kumo-large-reg(q99)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "PatchTST-FM-r2(q99)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "ChakraTS-OS-10M(q21)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Timer-S1(wide)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Tafsut-base(wide)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "TS-ICL(q99)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Yug(wide)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "CITRAS-FM(wide)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Kairos-50m(wide)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Tabby-Pretrain(q99)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "smooth-AutoMSARIMA": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.11.15",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Lag-Llama(native)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Toto-Open-Base-1.0(native)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Moirai-MoE-small(native)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Moirai-1.1-R-small(native)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Moirai-1.0-R-small(native)": {
-        "version": "0.17.0",
-        "commit": "53a8295",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-07"
-      },
-      "Chronos-3-tiny(q103)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Chronos-3-mini(q103)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Chronos-3-small(q103)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Chronos-3-large(q103)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "TS-ICL-v2(q99)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Timestral-5M(q21)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Timestral-123M(q21)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "TimeH2O-v1-tiny(wide)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Toto2-4m(wide)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Toto2-22m(wide)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Toto2-1B(wide)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Simons-25M(wide)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Simons-178M(wide)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Kumo-small-reg(q99)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Fit2Mix~lap": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "Fit2Mix(point)": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      },
-      "laplace": {
-        "version": "0.17.0",
-        "commit": "09e6c10",
-        "python": "3.12.13",
-        "machine": "Darwin arm64",
-        "torch_threads": 1,
-        "context": 256,
-        "horizon": 12,
-        "series": 64,
-        "date": "2026-12-11"
-      }
-    }
+    "date": "2026-10-28"
+   },
+   "classical2": {
+    "version": "0.16.0",
+    "commit": "6c5da15",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-09"
+   },
+   "learned": {
+    "version": "0.16.0",
+    "commit": "6c5da15",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-09"
+   },
+   "timeh2o": {
+    "version": "0.16.0",
+    "commit": "6c5da15",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-09"
+   },
+   "chronos2": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.11.15",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-11"
+   },
+   "tirex2": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-11"
+   },
+   "ttm3": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-11"
+   },
+   "moirai2": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-11"
+   },
+   "tinycast": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-11"
+   },
+   "toto2": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-11"
+   },
+   "simons": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-16"
+   },
+   "ciproto": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-16"
+   },
+   "hirondel": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-16"
+   },
+   "iamtime": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-16"
+   },
+   "timessm": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-16"
+   },
+   "csp": {
+    "version": "0.16.0",
+    "commit": "6ae5e2a",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-11-16"
+   }
   },
-  "rows": [
-    {
-      "model": "laplace (Rust) k=1",
-      "regime": "cold",
-      "ms": 3.398938810278196,
-      "note": "replays 256 points"
-    },
-    {
-      "model": "laplace (Rust) k=1",
-      "regime": "warm",
-      "ms": 0.012255834415555,
-      "note": "one online update"
-    },
-    {
-      "model": "laplace (Rust) k=12",
-      "regime": "cold",
-      "ms": 42.544397147139534,
-      "note": "replays 256 points"
-    },
-    {
-      "model": "laplace (Rust) k=12",
-      "regime": "warm",
-      "ms": 0.15036558359861374,
-      "note": "one online update"
-    },
-    {
-      "model": "laplace (Python) k=1",
-      "regime": "cold",
-      "ms": 74.47593746474013,
-      "note": "replays 256 points"
-    },
-    {
-      "model": "laplace (Python) k=1",
-      "regime": "warm",
-      "ms": 0.2857736125588417,
-      "note": "one online update"
-    },
-    {
-      "model": "Chronos-Bolt-small",
-      "regime": "cold b=1",
-      "ms": 7.261160149937496,
-      "note": "48M params, batched"
-    },
-    {
-      "model": "Chronos-Bolt-small",
-      "regime": "cold b=16",
-      "ms": 1.30081510724267,
-      "note": "48M params, batched"
-    },
-    {
-      "model": "Chronos-Bolt-small",
-      "regime": "cold b=64",
-      "ms": 0.7392395782517269,
-      "note": "48M params, batched"
-    },
-    {
-      "model": "Chronos-Bolt-small",
-      "regime": "warm",
-      "ms": 7.339457981288433,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "TiRex",
-      "regime": "cold b=1",
-      "ms": 95.18169856164604,
-      "note": "35M params, xLSTM, batched"
-    },
-    {
-      "model": "TiRex",
-      "regime": "cold b=16",
-      "ms": 74.42019271547906,
-      "note": "35M params, xLSTM, batched"
-    },
-    {
-      "model": "TiRex",
-      "regime": "cold b=64",
-      "ms": 74.8263020941522,
-      "note": "35M params, xLSTM, batched"
-    },
-    {
-      "model": "TiRex",
-      "regime": "warm",
-      "ms": 94.08704238012433,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "TimesFM-2.5-200M",
-      "regime": "cold b=1",
-      "ms": 322.46480468893424,
-      "note": "200M params, batched"
-    },
-    {
-      "model": "TimesFM-2.5-200M",
-      "regime": "cold b=16",
-      "ms": 20.18937238608487,
-      "note": "200M params, batched"
-    },
-    {
-      "model": "TimesFM-2.5-200M",
-      "regime": "cold b=64",
-      "ms": 4.9560742190806195,
-      "note": "200M params, batched"
-    },
-    {
-      "model": "TimesFM-2.5-200M",
-      "regime": "warm",
-      "ms": 317.05083418637514,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "AutoARIMA (refit)",
-      "regime": "cold",
-      "ms": 62.292332760989666,
-      "note": "fit on 256 points"
-    },
-    {
-      "model": "AutoARIMA (refit)",
-      "regime": "warm",
-      "ms": 62.292332760989666,
-      "note": "refits from scratch every step"
-    },
-    {
-      "model": "AutoETS (refit)",
-      "regime": "cold",
-      "ms": 2.0161671563982964,
-      "note": "fit on 256 points"
-    },
-    {
-      "model": "AutoETS (refit)",
-      "regime": "warm",
-      "ms": 2.0161671563982964,
-      "note": "refits from scratch every step"
-    },
-    {
-      "model": "Prophet (refit)",
-      "regime": "cold",
-      "ms": 30.694125220179558,
-      "note": "fit on 256 points"
-    },
-    {
-      "model": "Prophet (refit)",
-      "regime": "warm",
-      "ms": 30.694125220179558,
-      "note": "refits from scratch every step"
-    },
-    {
-      "model": "Timestral-209M",
-      "regime": "cold b=1",
-      "ms": 29.7130325488979,
-      "note": "209M params, batched"
-    },
-    {
-      "model": "Timestral-209M",
-      "regime": "cold b=16",
-      "ms": 3.9915644520078786,
-      "note": "209M params, batched"
-    },
-    {
-      "model": "Timestral-209M",
-      "regime": "cold b=64",
-      "ms": 2.996488277858589,
-      "note": "209M params, batched"
-    },
-    {
-      "model": "Timestral-209M",
-      "regime": "warm",
-      "ms": 30.48975020647049,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "Timestral-28M",
-      "regime": "cold b=1",
-      "ms": 5.37535417242907,
-      "note": "28M params, batched"
-    },
-    {
-      "model": "Timestral-28M",
-      "regime": "cold b=16",
-      "ms": 1.0046477982541546,
-      "note": "28M params, batched"
-    },
-    {
-      "model": "Timestral-28M",
-      "regime": "cold b=64",
-      "ms": 0.7080104041961022,
-      "note": "28M params, batched"
-    },
-    {
-      "model": "Timestral-28M",
-      "regime": "warm",
-      "ms": 5.54662523791194,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "t0-gamma",
-      "regime": "cold b=1",
-      "ms": 40.645018219947815,
-      "note": "256M params, batched"
-    },
-    {
-      "model": "t0-gamma",
-      "regime": "cold b=16",
-      "ms": 4.507817699050065,
-      "note": "256M params, batched"
-    },
-    {
-      "model": "t0-gamma",
-      "regime": "cold b=64",
-      "ms": 3.5278958384878933,
-      "note": "256M params, batched"
-    },
-    {
-      "model": "t0-gamma",
-      "regime": "warm",
-      "ms": 40.0977092795074,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "TimesFM-3.0",
-      "regime": "cold b=1",
-      "ms": 67.62384375178954,
-      "note": "3.0 checkpoint, batched"
-    },
-    {
-      "model": "TimesFM-3.0",
-      "regime": "cold b=16",
-      "ms": 8.58794271334773,
-      "note": "3.0 checkpoint, batched"
-    },
-    {
-      "model": "TimesFM-3.0",
-      "regime": "cold b=64",
-      "ms": 4.955567048455123,
-      "note": "3.0 checkpoint, batched"
-    },
-    {
-      "model": "TimesFM-3.0",
-      "regime": "warm",
-      "ms": 66.942457575351,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "Sundial-base-128m",
-      "regime": "cold b=1",
-      "ms": 108.48092643573182,
-      "note": "128M params, 30 sample paths, batched"
-    },
-    {
-      "model": "Sundial-base-128m",
-      "regime": "cold b=16",
-      "ms": 33.045345058781095,
-      "note": "128M params, 30 sample paths, batched"
-    },
-    {
-      "model": "Sundial-base-128m",
-      "regime": "cold b=64",
-      "ms": 28.04895507870242,
-      "note": "128M params, 30 sample paths, batched"
-    },
-    {
-      "model": "Sundial-base-128m",
-      "regime": "warm",
-      "ms": 108.42766612768173,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "laplace++ (torch) k=1",
-      "regime": "cold",
-      "ms": 3244.2139172926545,
-      "note": "replays 256 points"
-    },
-    {
-      "model": "laplace++ (torch) k=1",
-      "regime": "warm",
-      "ms": 12.579547916539013,
-      "note": "one online update"
-    },
-    {
-      "model": "TimeH2O-v1",
-      "regime": "cold b=1",
-      "ms": 255.3649453111575,
-      "note": "108.8M params, batched"
-    },
-    {
-      "model": "TimeH2O-v1",
-      "regime": "cold b=16",
-      "ms": 155.31636132800486,
-      "note": "108.8M params, batched"
-    },
-    {
-      "model": "TimeH2O-v1",
-      "regime": "cold b=64",
-      "ms": 128.60471811291063,
-      "note": "108.8M params, batched"
-    },
-    {
-      "model": "TimeH2O-v1",
-      "regime": "warm",
-      "ms": 215.75874974951148,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "AutoTheta (refit)",
-      "regime": "cold",
-      "ms": 7.265291642397642,
-      "note": "fit on 256 points"
-    },
-    {
-      "model": "AutoTheta (refit)",
-      "regime": "warm",
-      "ms": 7.265291642397642,
-      "note": "refits from scratch every step"
-    },
-    {
-      "model": "ARIMA (order fixed, refit)",
-      "regime": "cold",
-      "ms": 7.250125054270029,
-      "note": "a typical order, (1,1,1); the leaderboard arm searches the order once per series and refits coefficients every step"
-    },
-    {
-      "model": "ARIMA (order fixed, refit)",
-      "regime": "warm",
-      "ms": 7.250125054270029,
-      "note": "coefficients refit every step"
-    },
-    {
-      "model": "GARCH-t (refit)",
-      "regime": "cold",
-      "ms": 29.631665907800198,
-      "note": "fit on 256 points"
-    },
-    {
-      "model": "GARCH-t (refit)",
-      "regime": "warm",
-      "ms": 29.631665907800198,
-      "note": "refits from scratch every step"
-    },
-    {
-      "model": "Chronos-2",
-      "regime": "cold b=1",
-      "ms": 23.62194140732754,
-      "note": "120M params, batched"
-    },
-    {
-      "model": "Chronos-2",
-      "regime": "cold b=16",
-      "ms": 3.9020345138851553,
-      "note": "120M params, batched"
-    },
-    {
-      "model": "Chronos-2",
-      "regime": "cold b=64",
-      "ms": 2.7960384031757712,
-      "note": "120M params, batched"
-    },
-    {
-      "model": "Chronos-2",
-      "regime": "warm",
-      "ms": 25.469500105828047,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "TTM-R3",
-      "regime": "cold b=1",
-      "ms": 3.7956067608320154,
-      "note": "1.48M params, batched"
-    },
-    {
-      "model": "TTM-R3",
-      "regime": "cold b=16",
-      "ms": 0.9997591114370152,
-      "note": "1.48M params, batched"
-    },
-    {
-      "model": "TTM-R3",
-      "regime": "cold b=64",
-      "ms": 0.785845702921506,
-      "note": "1.48M params, batched"
-    },
-    {
-      "model": "TTM-R3",
-      "regime": "warm",
-      "ms": 3.6356253549456596,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "Moirai 2.0 small",
-      "regime": "cold b=1",
-      "ms": 4.710665358288679,
-      "note": "11.4M params, batched"
-    },
-    {
-      "model": "Moirai 2.0 small",
-      "regime": "cold b=16",
-      "ms": 0.9797747334232554,
-      "note": "11.4M params, batched"
-    },
-    {
-      "model": "Moirai 2.0 small",
-      "regime": "cold b=64",
-      "ms": 0.6774082066840492,
-      "note": "11.4M params, batched"
-    },
-    {
-      "model": "Moirai 2.0 small",
-      "regime": "warm",
-      "ms": 4.912625066936016,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "TinyCast",
-      "regime": "cold b=1",
-      "ms": 13.10192707751412,
-      "note": "146.5K params, batched"
-    },
-    {
-      "model": "TinyCast",
-      "regime": "cold b=16",
-      "ms": 12.568402344186325,
-      "note": "146.5K params, batched"
-    },
-    {
-      "model": "TinyCast",
-      "regime": "cold b=64",
-      "ms": 11.878507168148644,
-      "note": "146.5K params, batched"
-    },
-    {
-      "model": "TinyCast",
-      "regime": "warm",
-      "ms": 11.509791016578674,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "Toto 2.0 313M",
-      "regime": "cold b=1",
-      "ms": 78.45666274806717,
-      "note": "313M params, batched"
-    },
-    {
-      "model": "Toto 2.0 313M",
-      "regime": "cold b=16",
-      "ms": 8.337707033206243,
-      "note": "313M params, batched"
-    },
-    {
-      "model": "Toto 2.0 313M",
-      "regime": "cold b=64",
-      "ms": 5.1889427049900405,
-      "note": "313M params, batched"
-    },
-    {
-      "model": "Toto 2.0 313M",
-      "regime": "warm",
-      "ms": 79.18041665107012,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "Toto 2.0 2.5B",
-      "regime": "cold b=1",
-      "ms": 397.89196811034344,
-      "note": "2.45B params, batched"
-    },
-    {
-      "model": "Toto 2.0 2.5B",
-      "regime": "cold b=16",
-      "ms": 40.76339192397427,
-      "note": "2.45B params, batched"
-    },
-    {
-      "model": "Toto 2.0 2.5B",
-      "regime": "cold b=64",
-      "ms": 25.74062239000341,
-      "note": "2.45B params, batched"
-    },
-    {
-      "model": "Toto 2.0 2.5B",
-      "regime": "warm",
-      "ms": 411.15662502124906,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "TiRex-2",
-      "regime": "cold b=1",
-      "ms": 62.77323763788445,
-      "note": "38.4M params (univariate), batched"
-    },
-    {
-      "model": "TiRex-2",
-      "regime": "cold b=16",
-      "ms": 17.098479816922918,
-      "note": "38.4M params (univariate), batched"
-    },
-    {
-      "model": "TiRex-2",
-      "regime": "cold b=64",
-      "ms": 14.155102871882264,
-      "note": "38.4M params (univariate), batched"
-    },
-    {
-      "model": "TiRex-2",
-      "regime": "warm",
-      "ms": 63.150832895189524,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "Simons-60M",
-      "regime": "cold b=1",
-      "ms": 12.041561858495697,
-      "note": "60.3M params, batched"
-    },
-    {
-      "model": "Simons-60M",
-      "regime": "cold b=16",
-      "ms": 2.489529302692972,
-      "note": "60.3M params, batched"
-    },
-    {
-      "model": "Simons-60M",
-      "regime": "cold b=64",
-      "ms": 2.042286461801268,
-      "note": "60.3M params, batched"
-    },
-    {
-      "model": "Simons-60M",
-      "regime": "warm",
-      "ms": 12.700749561190605,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "Simons-297M",
-      "regime": "cold b=1",
-      "ms": 32.73530534352176,
-      "note": "297.2M params, batched"
-    },
-    {
-      "model": "Simons-297M",
-      "regime": "cold b=16",
-      "ms": 7.304497397853993,
-      "note": "297.2M params, batched"
-    },
-    {
-      "model": "Simons-297M",
-      "regime": "cold b=64",
-      "ms": 6.221755204023793,
-      "note": "297.2M params, batched"
-    },
-    {
-      "model": "Simons-297M",
-      "regime": "warm",
-      "ms": 33.41387491673231,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "ci-proto",
-      "regime": "cold b=1",
-      "ms": 476.38391601503827,
-      "note": "167.2M params, batched"
-    },
-    {
-      "model": "ci-proto",
-      "regime": "cold b=16",
-      "ms": 448.3012207056163,
-      "note": "167.2M params, batched"
-    },
-    {
-      "model": "ci-proto",
-      "regime": "cold b=64",
-      "ms": 451.67043813853525,
-      "note": "167.2M params, batched"
-    },
-    {
-      "model": "ci-proto",
-      "regime": "warm",
-      "ms": 481.20254185050726,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "Hirondel-7M",
-      "regime": "cold b=1",
-      "ms": 60.01534308597911,
-      "note": "7.5M params, batched"
-    },
-    {
-      "model": "Hirondel-7M",
-      "regime": "cold b=16",
-      "ms": 58.58398828422651,
-      "note": "7.5M params, batched"
-    },
-    {
-      "model": "Hirondel-7M",
-      "regime": "cold b=64",
-      "ms": 52.07507160957903,
-      "note": "7.5M params, batched"
-    },
-    {
-      "model": "Hirondel-7M",
-      "regime": "warm",
-      "ms": 58.92033316195011,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "iAmTime-base",
-      "regime": "cold b=1",
-      "ms": 94.88232422154397,
-      "note": "302.1M params (21 levels), batched"
-    },
-    {
-      "model": "iAmTime-base",
-      "regime": "cold b=16",
-      "ms": 18.645011077751406,
-      "note": "302.1M params (21 levels), batched"
-    },
-    {
-      "model": "iAmTime-base",
-      "regime": "cold b=64",
-      "ms": 14.519610020215623,
-      "note": "302.1M params (21 levels), batched"
-    },
-    {
-      "model": "iAmTime-base",
-      "regime": "warm",
-      "ms": 94.36025004833937,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "CSP",
-      "regime": "cold b=1",
-      "ms": 0.06145118095446378,
-      "note": "csp-forecaster 0.2.0, refit per forecast, batched"
-    },
-    {
-      "model": "CSP",
-      "regime": "cold b=16",
-      "ms": 0.058684905525296926,
-      "note": "csp-forecaster 0.2.0, refit per forecast, batched"
-    },
-    {
-      "model": "CSP",
-      "regime": "cold b=64",
-      "ms": 0.05933594366069883,
-      "note": "csp-forecaster 0.2.0, refit per forecast, batched"
-    },
-    {
-      "model": "CSP",
-      "regime": "warm",
-      "ms": 0.06162561476230621,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "TimeSSM-2.5M",
-      "regime": "cold b=1",
-      "ms": 155.9780930983834,
-      "note": "2.5M params, batched"
-    },
-    {
-      "model": "TimeSSM-2.5M",
-      "regime": "cold b=16",
-      "ms": 31.861287119681947,
-      "note": "2.5M params, batched"
-    },
-    {
-      "model": "TimeSSM-2.5M",
-      "regime": "cold b=64",
-      "ms": 26.001703125075437,
-      "note": "2.5M params, batched"
-    },
-    {
-      "model": "TimeSSM-2.5M",
-      "regime": "warm",
-      "ms": 159.29141640663147,
-      "note": "stateless: full re-forward"
-    },
-    {
-      "model": "Chronos-3-base(q103)",
-      "arm": "Chronos-3-base(q103)",
-      "regime": "warm",
-      "ms": 140.269021037966,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Kumo-large-reg(q99)",
-      "arm": "Kumo-large-reg(q99)",
-      "regime": "warm",
-      "ms": 677.7302084956318,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "PatchTST-FM-r2(q99)",
-      "arm": "PatchTST-FM-r2(q99)",
-      "regime": "warm",
-      "ms": 170.99672951735556,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "ChakraTS-OS-10M(q21)",
-      "arm": "ChakraTS-OS-10M(q21)",
-      "regime": "warm",
-      "ms": 51.20108352275565,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Timer-S1(wide)",
-      "arm": "Timer-S1(wide)",
-      "regime": "warm",
-      "ms": 384.0789374662563,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Tafsut-base(wide)",
-      "arm": "Tafsut-base(wide)",
-      "regime": "warm",
-      "ms": 23.90158351045102,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "TS-ICL(q99)",
-      "arm": "TS-ICL(q99)",
-      "regime": "warm",
-      "ms": 26.246667024679482,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "CITRAS-FM(wide)",
-      "arm": "CITRAS-FM(wide)",
-      "regime": "warm",
-      "ms": 4.464770958293229,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Tabby-Pretrain(q99)",
-      "arm": "Tabby-Pretrain(q99)",
-      "regime": "warm",
-      "ms": 304.7064784914255,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "smooth-AutoMSARIMA",
-      "arm": "smooth-AutoMSARIMA",
-      "regime": "warm",
-      "ms": 283.0532499938272,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Lag-Llama(native)",
-      "arm": "Lag-Llama(native)",
-      "regime": "warm",
-      "ms": 6.484562472905964,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Toto-Open-Base-1.0(native)",
-      "arm": "Toto-Open-Base-1.0(native)",
-      "regime": "warm",
-      "ms": 52.80725046759471,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Moirai-MoE-small(native)",
-      "arm": "Moirai-MoE-small(native)",
-      "regime": "warm",
-      "ms": 17.04681245610118,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Moirai-1.1-R-small(native)",
-      "arm": "Moirai-1.1-R-small(native)",
-      "regime": "warm",
-      "ms": 226.33285447955132,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Moirai-1.0-R-small(native)",
-      "arm": "Moirai-1.0-R-small(native)",
-      "regime": "warm",
-      "ms": 227.78460453264415,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Chronos-3-tiny(q103)",
-      "arm": "Chronos-3-tiny(q103)",
-      "regime": "warm",
-      "ms": 8.079875027760863,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Chronos-3-mini(q103)",
-      "arm": "Chronos-3-mini(q103)",
-      "regime": "warm",
-      "ms": 16.16289548110217,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Chronos-3-small(q103)",
-      "arm": "Chronos-3-small(q103)",
-      "regime": "warm",
-      "ms": 47.42631211411208,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Chronos-3-large(q103)",
-      "arm": "Chronos-3-large(q103)",
-      "regime": "warm",
-      "ms": 332.03006302937865,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "TS-ICL-v2(q99)",
-      "arm": "TS-ICL-v2(q99)",
-      "regime": "warm",
-      "ms": 27.486833045259118,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Timestral-5M(q21)",
-      "arm": "Timestral-5M(q21)",
-      "regime": "warm",
-      "ms": 3.9598330622538924,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Timestral-123M(q21)",
-      "arm": "Timestral-123M(q21)",
-      "regime": "warm",
-      "ms": 36.71618702355772,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "TimeH2O-v1-tiny(wide)",
-      "arm": "TimeH2O-v1-tiny(wide)",
-      "regime": "warm",
-      "ms": 3.541125566698611,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Toto2-4m(wide)",
-      "arm": "Toto2-4m(wide)",
-      "regime": "warm",
-      "ms": 4.344104439951479,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Toto2-22m(wide)",
-      "arm": "Toto2-22m(wide)",
-      "regime": "warm",
-      "ms": 9.184667025692761,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Toto2-1B(wide)",
-      "arm": "Toto2-1B(wide)",
-      "regime": "warm",
-      "ms": 224.26389553584158,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Simons-25M(wide)",
-      "arm": "Simons-25M(wide)",
-      "regime": "warm",
-      "ms": 7.018916541710496,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Simons-178M(wide)",
-      "arm": "Simons-178M(wide)",
-      "regime": "warm",
-      "ms": 29.76418798789382,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Kumo-small-reg(q99)",
-      "arm": "Kumo-small-reg(q99)",
-      "regime": "warm",
-      "ms": 173.4922705218196,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Yug(wide)",
-      "arm": "Yug(wide)",
-      "regime": "warm",
-      "ms": 12.290791026316583,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Kairos-50m(wide)",
-      "arm": "Kairos-50m(wide)",
-      "regime": "warm",
-      "ms": 11.714229476638138,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    },
-    {
-      "model": "Fit2Mix~lap",
-      "arm": "Fit2Mix~lap",
-      "regime": "warm",
-      "ms": 15.571398152969778,
-      "note": "one step online: one Fit2Mix point forecast (Fit2Mix(point) row) plus one laplace residual update (laplace (Python) k=1 warm); the adapter call re-forecasts its 128-step warm-up and took 2,052 ms"
-    },
-    {
-      "model": "Fit2Mix(point)",
-      "arm": "Fit2Mix(point)",
-      "regime": "warm",
-      "ms": 15.285624540410936,
-      "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
-    }
-  ]
+  "arms": {
+   "Chronos-3-base(q103)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Kumo-large-reg(q99)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "PatchTST-FM-r2(q99)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "ChakraTS-OS-10M(q21)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Timer-S1(wide)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Tafsut-base(wide)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "TS-ICL(q99)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Yug(wide)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "CITRAS-FM(wide)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Kairos-50m(wide)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Tabby-Pretrain(q99)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "smooth-AutoMSARIMA": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.11.15",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Lag-Llama(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Toto-Open-Base-1.0(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Moirai-MoE-small(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Moirai-1.1-R-small(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Moirai-1.0-R-small(native)": {
+    "version": "0.17.0",
+    "commit": "53a8295",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-07"
+   },
+   "Chronos-3-tiny(q103)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Chronos-3-mini(q103)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Chronos-3-small(q103)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Chronos-3-large(q103)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "TS-ICL-v2(q99)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Timestral-5M(q21)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Timestral-123M(q21)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "TimeH2O-v1-tiny(wide)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Toto2-4m(wide)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Toto2-22m(wide)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Toto2-1B(wide)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Simons-25M(wide)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Simons-178M(wide)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Kumo-small-reg(q99)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Fit2Mix~lap": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Fit2Mix(point)": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "laplace": {
+    "version": "0.17.0",
+    "commit": "09e6c10",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Fluxa-30K(wide)": {
+    "version": "0.17.0",
+    "commit": "4935791",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Fluxa-6K(wide)": {
+    "version": "0.17.0",
+    "commit": "4935791",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Fluxa-30K-QAT(wide)": {
+    "version": "0.17.0",
+    "commit": "4935791",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   },
+   "Fluxa-6K-QAT(wide)": {
+    "version": "0.17.0",
+    "commit": "4935791",
+    "python": "3.12.13",
+    "machine": "Darwin arm64",
+    "torch_threads": 1,
+    "context": 256,
+    "horizon": 12,
+    "series": 64,
+    "date": "2026-12-11"
+   }
+  }
+ },
+ "rows": [
+  {
+   "model": "laplace (Rust) k=1",
+   "regime": "cold",
+   "ms": 3.398938810278196,
+   "note": "replays 256 points"
+  },
+  {
+   "model": "laplace (Rust) k=1",
+   "regime": "warm",
+   "ms": 0.012255834415555,
+   "note": "one online update"
+  },
+  {
+   "model": "laplace (Rust) k=12",
+   "regime": "cold",
+   "ms": 42.544397147139534,
+   "note": "replays 256 points"
+  },
+  {
+   "model": "laplace (Rust) k=12",
+   "regime": "warm",
+   "ms": 0.15036558359861374,
+   "note": "one online update"
+  },
+  {
+   "model": "laplace (Python) k=1",
+   "regime": "cold",
+   "ms": 74.47593746474013,
+   "note": "replays 256 points"
+  },
+  {
+   "model": "laplace (Python) k=1",
+   "regime": "warm",
+   "ms": 0.2857736125588417,
+   "note": "one online update"
+  },
+  {
+   "model": "Chronos-Bolt-small",
+   "regime": "cold b=1",
+   "ms": 7.261160149937496,
+   "note": "48M params, batched"
+  },
+  {
+   "model": "Chronos-Bolt-small",
+   "regime": "cold b=16",
+   "ms": 1.30081510724267,
+   "note": "48M params, batched"
+  },
+  {
+   "model": "Chronos-Bolt-small",
+   "regime": "cold b=64",
+   "ms": 0.7392395782517269,
+   "note": "48M params, batched"
+  },
+  {
+   "model": "Chronos-Bolt-small",
+   "regime": "warm",
+   "ms": 7.339457981288433,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "TiRex",
+   "regime": "cold b=1",
+   "ms": 95.18169856164604,
+   "note": "35M params, xLSTM, batched"
+  },
+  {
+   "model": "TiRex",
+   "regime": "cold b=16",
+   "ms": 74.42019271547906,
+   "note": "35M params, xLSTM, batched"
+  },
+  {
+   "model": "TiRex",
+   "regime": "cold b=64",
+   "ms": 74.8263020941522,
+   "note": "35M params, xLSTM, batched"
+  },
+  {
+   "model": "TiRex",
+   "regime": "warm",
+   "ms": 94.08704238012433,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "TimesFM-2.5-200M",
+   "regime": "cold b=1",
+   "ms": 322.46480468893424,
+   "note": "200M params, batched"
+  },
+  {
+   "model": "TimesFM-2.5-200M",
+   "regime": "cold b=16",
+   "ms": 20.18937238608487,
+   "note": "200M params, batched"
+  },
+  {
+   "model": "TimesFM-2.5-200M",
+   "regime": "cold b=64",
+   "ms": 4.9560742190806195,
+   "note": "200M params, batched"
+  },
+  {
+   "model": "TimesFM-2.5-200M",
+   "regime": "warm",
+   "ms": 317.05083418637514,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "AutoARIMA (refit)",
+   "regime": "cold",
+   "ms": 62.292332760989666,
+   "note": "fit on 256 points"
+  },
+  {
+   "model": "AutoARIMA (refit)",
+   "regime": "warm",
+   "ms": 62.292332760989666,
+   "note": "refits from scratch every step"
+  },
+  {
+   "model": "AutoETS (refit)",
+   "regime": "cold",
+   "ms": 2.0161671563982964,
+   "note": "fit on 256 points"
+  },
+  {
+   "model": "AutoETS (refit)",
+   "regime": "warm",
+   "ms": 2.0161671563982964,
+   "note": "refits from scratch every step"
+  },
+  {
+   "model": "Prophet (refit)",
+   "regime": "cold",
+   "ms": 30.694125220179558,
+   "note": "fit on 256 points"
+  },
+  {
+   "model": "Prophet (refit)",
+   "regime": "warm",
+   "ms": 30.694125220179558,
+   "note": "refits from scratch every step"
+  },
+  {
+   "model": "Timestral-209M",
+   "regime": "cold b=1",
+   "ms": 29.7130325488979,
+   "note": "209M params, batched"
+  },
+  {
+   "model": "Timestral-209M",
+   "regime": "cold b=16",
+   "ms": 3.9915644520078786,
+   "note": "209M params, batched"
+  },
+  {
+   "model": "Timestral-209M",
+   "regime": "cold b=64",
+   "ms": 2.996488277858589,
+   "note": "209M params, batched"
+  },
+  {
+   "model": "Timestral-209M",
+   "regime": "warm",
+   "ms": 30.48975020647049,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Timestral-28M",
+   "regime": "cold b=1",
+   "ms": 5.37535417242907,
+   "note": "28M params, batched"
+  },
+  {
+   "model": "Timestral-28M",
+   "regime": "cold b=16",
+   "ms": 1.0046477982541546,
+   "note": "28M params, batched"
+  },
+  {
+   "model": "Timestral-28M",
+   "regime": "cold b=64",
+   "ms": 0.7080104041961022,
+   "note": "28M params, batched"
+  },
+  {
+   "model": "Timestral-28M",
+   "regime": "warm",
+   "ms": 5.54662523791194,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "t0-gamma",
+   "regime": "cold b=1",
+   "ms": 40.645018219947815,
+   "note": "256M params, batched"
+  },
+  {
+   "model": "t0-gamma",
+   "regime": "cold b=16",
+   "ms": 4.507817699050065,
+   "note": "256M params, batched"
+  },
+  {
+   "model": "t0-gamma",
+   "regime": "cold b=64",
+   "ms": 3.5278958384878933,
+   "note": "256M params, batched"
+  },
+  {
+   "model": "t0-gamma",
+   "regime": "warm",
+   "ms": 40.0977092795074,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "TimesFM-3.0",
+   "regime": "cold b=1",
+   "ms": 67.62384375178954,
+   "note": "3.0 checkpoint, batched"
+  },
+  {
+   "model": "TimesFM-3.0",
+   "regime": "cold b=16",
+   "ms": 8.58794271334773,
+   "note": "3.0 checkpoint, batched"
+  },
+  {
+   "model": "TimesFM-3.0",
+   "regime": "cold b=64",
+   "ms": 4.955567048455123,
+   "note": "3.0 checkpoint, batched"
+  },
+  {
+   "model": "TimesFM-3.0",
+   "regime": "warm",
+   "ms": 66.942457575351,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Sundial-base-128m",
+   "regime": "cold b=1",
+   "ms": 108.48092643573182,
+   "note": "128M params, 30 sample paths, batched"
+  },
+  {
+   "model": "Sundial-base-128m",
+   "regime": "cold b=16",
+   "ms": 33.045345058781095,
+   "note": "128M params, 30 sample paths, batched"
+  },
+  {
+   "model": "Sundial-base-128m",
+   "regime": "cold b=64",
+   "ms": 28.04895507870242,
+   "note": "128M params, 30 sample paths, batched"
+  },
+  {
+   "model": "Sundial-base-128m",
+   "regime": "warm",
+   "ms": 108.42766612768173,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "laplace++ (torch) k=1",
+   "regime": "cold",
+   "ms": 3244.2139172926545,
+   "note": "replays 256 points"
+  },
+  {
+   "model": "laplace++ (torch) k=1",
+   "regime": "warm",
+   "ms": 12.579547916539013,
+   "note": "one online update"
+  },
+  {
+   "model": "TimeH2O-v1",
+   "regime": "cold b=1",
+   "ms": 255.3649453111575,
+   "note": "108.8M params, batched"
+  },
+  {
+   "model": "TimeH2O-v1",
+   "regime": "cold b=16",
+   "ms": 155.31636132800486,
+   "note": "108.8M params, batched"
+  },
+  {
+   "model": "TimeH2O-v1",
+   "regime": "cold b=64",
+   "ms": 128.60471811291063,
+   "note": "108.8M params, batched"
+  },
+  {
+   "model": "TimeH2O-v1",
+   "regime": "warm",
+   "ms": 215.75874974951148,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "AutoTheta (refit)",
+   "regime": "cold",
+   "ms": 7.265291642397642,
+   "note": "fit on 256 points"
+  },
+  {
+   "model": "AutoTheta (refit)",
+   "regime": "warm",
+   "ms": 7.265291642397642,
+   "note": "refits from scratch every step"
+  },
+  {
+   "model": "ARIMA (order fixed, refit)",
+   "regime": "cold",
+   "ms": 7.250125054270029,
+   "note": "a typical order, (1,1,1); the leaderboard arm searches the order once per series and refits coefficients every step"
+  },
+  {
+   "model": "ARIMA (order fixed, refit)",
+   "regime": "warm",
+   "ms": 7.250125054270029,
+   "note": "coefficients refit every step"
+  },
+  {
+   "model": "GARCH-t (refit)",
+   "regime": "cold",
+   "ms": 29.631665907800198,
+   "note": "fit on 256 points"
+  },
+  {
+   "model": "GARCH-t (refit)",
+   "regime": "warm",
+   "ms": 29.631665907800198,
+   "note": "refits from scratch every step"
+  },
+  {
+   "model": "Chronos-2",
+   "regime": "cold b=1",
+   "ms": 23.62194140732754,
+   "note": "120M params, batched"
+  },
+  {
+   "model": "Chronos-2",
+   "regime": "cold b=16",
+   "ms": 3.9020345138851553,
+   "note": "120M params, batched"
+  },
+  {
+   "model": "Chronos-2",
+   "regime": "cold b=64",
+   "ms": 2.7960384031757712,
+   "note": "120M params, batched"
+  },
+  {
+   "model": "Chronos-2",
+   "regime": "warm",
+   "ms": 25.469500105828047,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "TTM-R3",
+   "regime": "cold b=1",
+   "ms": 3.7956067608320154,
+   "note": "1.48M params, batched"
+  },
+  {
+   "model": "TTM-R3",
+   "regime": "cold b=16",
+   "ms": 0.9997591114370152,
+   "note": "1.48M params, batched"
+  },
+  {
+   "model": "TTM-R3",
+   "regime": "cold b=64",
+   "ms": 0.785845702921506,
+   "note": "1.48M params, batched"
+  },
+  {
+   "model": "TTM-R3",
+   "regime": "warm",
+   "ms": 3.6356253549456596,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Moirai 2.0 small",
+   "regime": "cold b=1",
+   "ms": 4.710665358288679,
+   "note": "11.4M params, batched"
+  },
+  {
+   "model": "Moirai 2.0 small",
+   "regime": "cold b=16",
+   "ms": 0.9797747334232554,
+   "note": "11.4M params, batched"
+  },
+  {
+   "model": "Moirai 2.0 small",
+   "regime": "cold b=64",
+   "ms": 0.6774082066840492,
+   "note": "11.4M params, batched"
+  },
+  {
+   "model": "Moirai 2.0 small",
+   "regime": "warm",
+   "ms": 4.912625066936016,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "TinyCast",
+   "regime": "cold b=1",
+   "ms": 13.10192707751412,
+   "note": "146.5K params, batched"
+  },
+  {
+   "model": "TinyCast",
+   "regime": "cold b=16",
+   "ms": 12.568402344186325,
+   "note": "146.5K params, batched"
+  },
+  {
+   "model": "TinyCast",
+   "regime": "cold b=64",
+   "ms": 11.878507168148644,
+   "note": "146.5K params, batched"
+  },
+  {
+   "model": "TinyCast",
+   "regime": "warm",
+   "ms": 11.509791016578674,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Toto 2.0 313M",
+   "regime": "cold b=1",
+   "ms": 78.45666274806717,
+   "note": "313M params, batched"
+  },
+  {
+   "model": "Toto 2.0 313M",
+   "regime": "cold b=16",
+   "ms": 8.337707033206243,
+   "note": "313M params, batched"
+  },
+  {
+   "model": "Toto 2.0 313M",
+   "regime": "cold b=64",
+   "ms": 5.1889427049900405,
+   "note": "313M params, batched"
+  },
+  {
+   "model": "Toto 2.0 313M",
+   "regime": "warm",
+   "ms": 79.18041665107012,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Toto 2.0 2.5B",
+   "regime": "cold b=1",
+   "ms": 397.89196811034344,
+   "note": "2.45B params, batched"
+  },
+  {
+   "model": "Toto 2.0 2.5B",
+   "regime": "cold b=16",
+   "ms": 40.76339192397427,
+   "note": "2.45B params, batched"
+  },
+  {
+   "model": "Toto 2.0 2.5B",
+   "regime": "cold b=64",
+   "ms": 25.74062239000341,
+   "note": "2.45B params, batched"
+  },
+  {
+   "model": "Toto 2.0 2.5B",
+   "regime": "warm",
+   "ms": 411.15662502124906,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "TiRex-2",
+   "regime": "cold b=1",
+   "ms": 62.77323763788445,
+   "note": "38.4M params (univariate), batched"
+  },
+  {
+   "model": "TiRex-2",
+   "regime": "cold b=16",
+   "ms": 17.098479816922918,
+   "note": "38.4M params (univariate), batched"
+  },
+  {
+   "model": "TiRex-2",
+   "regime": "cold b=64",
+   "ms": 14.155102871882264,
+   "note": "38.4M params (univariate), batched"
+  },
+  {
+   "model": "TiRex-2",
+   "regime": "warm",
+   "ms": 63.150832895189524,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Simons-60M",
+   "regime": "cold b=1",
+   "ms": 12.041561858495697,
+   "note": "60.3M params, batched"
+  },
+  {
+   "model": "Simons-60M",
+   "regime": "cold b=16",
+   "ms": 2.489529302692972,
+   "note": "60.3M params, batched"
+  },
+  {
+   "model": "Simons-60M",
+   "regime": "cold b=64",
+   "ms": 2.042286461801268,
+   "note": "60.3M params, batched"
+  },
+  {
+   "model": "Simons-60M",
+   "regime": "warm",
+   "ms": 12.700749561190605,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Simons-297M",
+   "regime": "cold b=1",
+   "ms": 32.73530534352176,
+   "note": "297.2M params, batched"
+  },
+  {
+   "model": "Simons-297M",
+   "regime": "cold b=16",
+   "ms": 7.304497397853993,
+   "note": "297.2M params, batched"
+  },
+  {
+   "model": "Simons-297M",
+   "regime": "cold b=64",
+   "ms": 6.221755204023793,
+   "note": "297.2M params, batched"
+  },
+  {
+   "model": "Simons-297M",
+   "regime": "warm",
+   "ms": 33.41387491673231,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "ci-proto",
+   "regime": "cold b=1",
+   "ms": 476.38391601503827,
+   "note": "167.2M params, batched"
+  },
+  {
+   "model": "ci-proto",
+   "regime": "cold b=16",
+   "ms": 448.3012207056163,
+   "note": "167.2M params, batched"
+  },
+  {
+   "model": "ci-proto",
+   "regime": "cold b=64",
+   "ms": 451.67043813853525,
+   "note": "167.2M params, batched"
+  },
+  {
+   "model": "ci-proto",
+   "regime": "warm",
+   "ms": 481.20254185050726,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Hirondel-7M",
+   "regime": "cold b=1",
+   "ms": 60.01534308597911,
+   "note": "7.5M params, batched"
+  },
+  {
+   "model": "Hirondel-7M",
+   "regime": "cold b=16",
+   "ms": 58.58398828422651,
+   "note": "7.5M params, batched"
+  },
+  {
+   "model": "Hirondel-7M",
+   "regime": "cold b=64",
+   "ms": 52.07507160957903,
+   "note": "7.5M params, batched"
+  },
+  {
+   "model": "Hirondel-7M",
+   "regime": "warm",
+   "ms": 58.92033316195011,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "iAmTime-base",
+   "regime": "cold b=1",
+   "ms": 94.88232422154397,
+   "note": "302.1M params (21 levels), batched"
+  },
+  {
+   "model": "iAmTime-base",
+   "regime": "cold b=16",
+   "ms": 18.645011077751406,
+   "note": "302.1M params (21 levels), batched"
+  },
+  {
+   "model": "iAmTime-base",
+   "regime": "cold b=64",
+   "ms": 14.519610020215623,
+   "note": "302.1M params (21 levels), batched"
+  },
+  {
+   "model": "iAmTime-base",
+   "regime": "warm",
+   "ms": 94.36025004833937,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "CSP",
+   "regime": "cold b=1",
+   "ms": 0.06145118095446378,
+   "note": "csp-forecaster 0.2.0, refit per forecast, batched"
+  },
+  {
+   "model": "CSP",
+   "regime": "cold b=16",
+   "ms": 0.058684905525296926,
+   "note": "csp-forecaster 0.2.0, refit per forecast, batched"
+  },
+  {
+   "model": "CSP",
+   "regime": "cold b=64",
+   "ms": 0.05933594366069883,
+   "note": "csp-forecaster 0.2.0, refit per forecast, batched"
+  },
+  {
+   "model": "CSP",
+   "regime": "warm",
+   "ms": 0.06162561476230621,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "TimeSSM-2.5M",
+   "regime": "cold b=1",
+   "ms": 155.9780930983834,
+   "note": "2.5M params, batched"
+  },
+  {
+   "model": "TimeSSM-2.5M",
+   "regime": "cold b=16",
+   "ms": 31.861287119681947,
+   "note": "2.5M params, batched"
+  },
+  {
+   "model": "TimeSSM-2.5M",
+   "regime": "cold b=64",
+   "ms": 26.001703125075437,
+   "note": "2.5M params, batched"
+  },
+  {
+   "model": "TimeSSM-2.5M",
+   "regime": "warm",
+   "ms": 159.29141640663147,
+   "note": "stateless: full re-forward"
+  },
+  {
+   "model": "Chronos-3-base(q103)",
+   "arm": "Chronos-3-base(q103)",
+   "regime": "warm",
+   "ms": 140.269021037966,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Kumo-large-reg(q99)",
+   "arm": "Kumo-large-reg(q99)",
+   "regime": "warm",
+   "ms": 677.7302084956318,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "PatchTST-FM-r2(q99)",
+   "arm": "PatchTST-FM-r2(q99)",
+   "regime": "warm",
+   "ms": 170.99672951735556,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "ChakraTS-OS-10M(q21)",
+   "arm": "ChakraTS-OS-10M(q21)",
+   "regime": "warm",
+   "ms": 51.20108352275565,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Timer-S1(wide)",
+   "arm": "Timer-S1(wide)",
+   "regime": "warm",
+   "ms": 384.0789374662563,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Tafsut-base(wide)",
+   "arm": "Tafsut-base(wide)",
+   "regime": "warm",
+   "ms": 23.90158351045102,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "TS-ICL(q99)",
+   "arm": "TS-ICL(q99)",
+   "regime": "warm",
+   "ms": 26.246667024679482,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "CITRAS-FM(wide)",
+   "arm": "CITRAS-FM(wide)",
+   "regime": "warm",
+   "ms": 4.464770958293229,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Tabby-Pretrain(q99)",
+   "arm": "Tabby-Pretrain(q99)",
+   "regime": "warm",
+   "ms": 304.7064784914255,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "smooth-AutoMSARIMA",
+   "arm": "smooth-AutoMSARIMA",
+   "regime": "warm",
+   "ms": 283.0532499938272,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Lag-Llama(native)",
+   "arm": "Lag-Llama(native)",
+   "regime": "warm",
+   "ms": 6.484562472905964,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Toto-Open-Base-1.0(native)",
+   "arm": "Toto-Open-Base-1.0(native)",
+   "regime": "warm",
+   "ms": 52.80725046759471,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Moirai-MoE-small(native)",
+   "arm": "Moirai-MoE-small(native)",
+   "regime": "warm",
+   "ms": 17.04681245610118,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Moirai-1.1-R-small(native)",
+   "arm": "Moirai-1.1-R-small(native)",
+   "regime": "warm",
+   "ms": 226.33285447955132,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Moirai-1.0-R-small(native)",
+   "arm": "Moirai-1.0-R-small(native)",
+   "regime": "warm",
+   "ms": 227.78460453264415,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Chronos-3-tiny(q103)",
+   "arm": "Chronos-3-tiny(q103)",
+   "regime": "warm",
+   "ms": 8.079875027760863,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Chronos-3-mini(q103)",
+   "arm": "Chronos-3-mini(q103)",
+   "regime": "warm",
+   "ms": 16.16289548110217,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Chronos-3-small(q103)",
+   "arm": "Chronos-3-small(q103)",
+   "regime": "warm",
+   "ms": 47.42631211411208,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Chronos-3-large(q103)",
+   "arm": "Chronos-3-large(q103)",
+   "regime": "warm",
+   "ms": 332.03006302937865,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "TS-ICL-v2(q99)",
+   "arm": "TS-ICL-v2(q99)",
+   "regime": "warm",
+   "ms": 27.486833045259118,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Timestral-5M(q21)",
+   "arm": "Timestral-5M(q21)",
+   "regime": "warm",
+   "ms": 3.9598330622538924,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Timestral-123M(q21)",
+   "arm": "Timestral-123M(q21)",
+   "regime": "warm",
+   "ms": 36.71618702355772,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "TimeH2O-v1-tiny(wide)",
+   "arm": "TimeH2O-v1-tiny(wide)",
+   "regime": "warm",
+   "ms": 3.541125566698611,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Toto2-4m(wide)",
+   "arm": "Toto2-4m(wide)",
+   "regime": "warm",
+   "ms": 4.344104439951479,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Toto2-22m(wide)",
+   "arm": "Toto2-22m(wide)",
+   "regime": "warm",
+   "ms": 9.184667025692761,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Toto2-1B(wide)",
+   "arm": "Toto2-1B(wide)",
+   "regime": "warm",
+   "ms": 224.26389553584158,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Simons-25M(wide)",
+   "arm": "Simons-25M(wide)",
+   "regime": "warm",
+   "ms": 7.018916541710496,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Simons-178M(wide)",
+   "arm": "Simons-178M(wide)",
+   "regime": "warm",
+   "ms": 29.76418798789382,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Kumo-small-reg(q99)",
+   "arm": "Kumo-small-reg(q99)",
+   "regime": "warm",
+   "ms": 173.4922705218196,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Yug(wide)",
+   "arm": "Yug(wide)",
+   "regime": "warm",
+   "ms": 12.290791026316583,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Kairos-50m(wide)",
+   "arm": "Kairos-50m(wide)",
+   "regime": "warm",
+   "ms": 11.714229476638138,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Fit2Mix~lap",
+   "arm": "Fit2Mix~lap",
+   "regime": "warm",
+   "ms": 15.571398152969778,
+   "note": "one step online: one Fit2Mix point forecast (Fit2Mix(point) row) plus one laplace residual update (laplace (Python) k=1 warm); the adapter call re-forecasts its 128-step warm-up and took 2,052 ms"
+  },
+  {
+   "model": "Fit2Mix(point)",
+   "arm": "Fit2Mix(point)",
+   "regime": "warm",
+   "ms": 15.285624540410936,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Fluxa-30K(wide)",
+   "arm": "Fluxa-30K(wide)",
+   "regime": "warm",
+   "ms": 19.519354100339115,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Fluxa-6K(wide)",
+   "arm": "Fluxa-6K(wide)",
+   "regime": "warm",
+   "ms": 19.25947959534824,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Fluxa-30K-QAT(wide)",
+   "arm": "Fluxa-30K-QAT(wide)",
+   "regime": "warm",
+   "ms": 20.959437475539744,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  },
+  {
+   "model": "Fluxa-6K-QAT(wide)",
+   "arm": "Fluxa-6K-QAT(wide)",
+   "regime": "warm",
+   "ms": 25.1779374666512,
+   "note": "one forecast through the study adapter (perf_compare PERF_ARMS)"
+  }
+ ]
 }

@@ -7,6 +7,10 @@
    "monthly:econ"
   ],
   "below_csp": [
+   "Fluxa-30K",
+   "Fluxa-30K (QAT)",
+   "Fluxa-6K",
+   "Fluxa-6K (QAT)",
    "Kairos",
    "PatchTST-FM",
    "Tabby",
@@ -601,6 +605,50 @@
     "laplace": {
      "version": "0.17.0",
      "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Fluxa-30K(wide)": {
+     "version": "0.17.0",
+     "commit": "4935791",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Fluxa-6K(wide)": {
+     "version": "0.17.0",
+     "commit": "4935791",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Fluxa-30K-QAT(wide)": {
+     "version": "0.17.0",
+     "commit": "4935791",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Fluxa-6K-QAT(wide)": {
+     "version": "0.17.0",
+     "commit": "4935791",
      "python": "3.12.13",
      "machine": "Darwin arm64",
      "torch_threads": 1,
