@@ -1,0 +1,7 @@
+fit2mix @ git+https://github.com/Oryxo/Fit2Mix@765fbcbeb6658190433b2947dd6c1335c81f9385
+numpy==2.5.5
+pandas==3.1.2
+properscoring==0.1
+python-dateutil==4.0.0
+scipy==1.18.1
+tzdata==2026.6

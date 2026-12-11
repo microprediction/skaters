@@ -2725,6 +2725,36 @@ def tsicl_dists(ch, h=1, arm="q9", recon=None, version=1):
         print(f"  tsicl failed: {e}", flush=True); return None
 
 
+# Fit2Mix (CAS ICT, 2026-12-04; arXiv:2612.04974; MIT; Oryxo/Fit2Mix @ 765fbcb):
+# a 2,430-parameter readout mixing up to 34 operators fitted on the visible
+# context. Point forecasts only, so it is scored through laplace on its residuals
+# ("Fit2Mix~lap"); the point forecast enters as a zero-width Dist used only for
+# location. Seasonality is the panel's calendar period.
+_FIT2MIX_SEASON = {"daily": 5, "weekly": 52, "monthly": 12, "m4-hourly": 24, "hourly-mix": 24}
+_fit2mix = {}
+
+
+def fit2mix_point_dists(ch, h=1):
+    """TEST point forecasts from Fit2Mix as zero-width Dists, h steps ahead."""
+    try:
+        from fit2mix import Fit2Mix
+        if "m" not in _fit2mix:
+            _fit2mix["m"] = Fit2Mix()
+        m = _fit2mix["m"]
+        arm = os.environ.get("ARM_CORPUS", "daily")
+        season = _FIT2MIX_SEASON.get(arm) or _FIT2MIX_SEASON.get(arm.split("-")[0], 1)
+        source = np.asarray(ch if h == 1 else ch[:len(ch) - (h - 1)], dtype=float)
+        n, out = len(source), []
+        for t in range(n - fs.TEST, n):
+            f = np.asarray(m.predict(source[t - fs.CTX:t], horizon=h, seasonality=season), dtype=float)
+            if not np.isfinite(f[h - 1]):
+                raise ValueError("Fit2Mix produced a nonfinite forecast")
+            out.append(Dist([(1.0, float(f[h - 1]), 0.0)]))
+        return out
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  fit2mix failed: {e}", flush=True); return None
+
+
 # Kairos (2025-09, Apache-2.0): 10M/23M/50M, nine deciles, trained on PreSTS.
 # Vendor defaults kept (average_with_flipped_input=True) except the post-processing
 # that would truncate a signed change series (preserve_positivity=False).
@@ -4477,6 +4507,8 @@ def make_registry(h=1):
         "TS-ICL":       lambda ch: tsicl_dists(ch, h, "q9"),
         "TS-ICL(wide)": lambda ch: tsicl_dists(ch, h, "q9", recon=_wide_recon()),
         "TS-ICL-v2(q99)": lambda ch: tsicl_dists(ch, h, "q99", version=2),
+        # Fit2Mix (point forecasts): laplace on its residual stream
+        "Fit2Mix~lap": _resid_sandwich(fit2mix_point_dists, h),
         # Kairos 50M, nine deciles, tight and wide
         "Kairos-50m":       lambda ch: kairos_dists(ch, h, "50m"),
         "Kairos-50m(wide)": lambda ch: kairos_dists(ch, h, "50m", recon=_wide_recon()),
