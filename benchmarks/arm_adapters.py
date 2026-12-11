@@ -2755,6 +2755,41 @@ def fit2mix_point_dists(ch, h=1):
         print(f"  fit2mix failed: {e}", flush=True); return None
 
 
+# Fluxa (aira-holding, 2026-12-10; makoeppel/fluxa @ 5febd7a, qkerasV3 foundation-model @
+# 50cc622; Apache-2.0): 6K / 30K-parameter Timestral-architecture students trained on
+# pinball loss, no teacher. Three quantiles (0.1, 0.5, 0.9), 256 context steps, 64 ahead.
+# The study's 128-step context is left-padded to 256 with its first value. The density
+# is the wide reconstruction used for the nine-decile models, here from three levels.
+FLUXA_REVISIONS = {"6K": "062be0cf129711668a030936cc5729a867adc22f",
+                   "30K": "73df5dd9b5c1827678ce6636d1c5f031cb2b21a4"}
+_fluxa = {}
+
+
+def fluxa_dists(ch, h=1, size="30K", quantized=False):
+    """Fluxa's three quantiles at horizon ``h`` through the wide reconstruction."""
+    try:
+        from huggingface_hub import snapshot_download
+        from fluxa import zeroshot as zs
+        key = (size, quantized)
+        if key not in _fluxa:
+            run_dir = snapshot_download(f"aira-holding/Fluxa-{size}", revision=FLUXA_REVISIONS[size])
+            _fluxa[key] = zs.student_forecaster(run_dir, quantized=quantized)
+        f = _fluxa[key]
+        source = np.asarray(ch if h == 1 else ch[:len(ch) - (h - 1)], dtype=np.float32)
+        n = len(source)
+        ctx = np.stack([source[t - fs.CTX:t] for t in range(n - fs.TEST, n)])
+        need = f.ctx or ctx.shape[1]
+        if ctx.shape[1] < need:
+            ctx = np.concatenate([np.repeat(ctx[:, :1], need - ctx.shape[1], axis=1), ctx], axis=1)
+        q = np.asarray(f(ctx), dtype=float)[:, h - 1, :]          # (n, 3) at levels 0.1, 0.5, 0.9
+        if not np.all(np.isfinite(q)):
+            raise ValueError("Fluxa produced nonfinite quantiles")
+        q = np.sort(q, axis=1)
+        return [_wide_recon()([0.1, 0.5, 0.9], row) for row in q]
+    except Exception as e:                                 # noqa: BLE001
+        print(f"  fluxa failed: {e}", flush=True); return None
+
+
 # Kairos (2025-09, Apache-2.0): 10M/23M/50M, nine deciles, trained on PreSTS.
 # Vendor defaults kept (average_with_flipped_input=True) except the post-processing
 # that would truncate a signed change series (preserve_positivity=False).
@@ -4511,6 +4546,11 @@ def make_registry(h=1):
         "Fit2Mix~lap": _resid_sandwich(fit2mix_point_dists, h),
         # timing only: one Fit2Mix point forecast per call (~lap re-forecasts its warm-up)
         "Fit2Mix(point)": lambda ch: fit2mix_point_dists(ch, h),
+        # Fluxa (aira-holding): three quantiles, float and quantisation-aware weights
+        "Fluxa-30K(wide)": lambda ch: fluxa_dists(ch, h, "30K"),
+        "Fluxa-6K(wide)": lambda ch: fluxa_dists(ch, h, "6K"),
+        "Fluxa-30K-QAT(wide)": lambda ch: fluxa_dists(ch, h, "30K", quantized=True),
+        "Fluxa-6K-QAT(wide)": lambda ch: fluxa_dists(ch, h, "6K", quantized=True),
         # Kairos 50M, nine deciles, tight and wide
         "Kairos-50m":       lambda ch: kairos_dists(ch, h, "50m"),
         "Kairos-50m(wide)": lambda ch: kairos_dists(ch, h, "50m", recon=_wide_recon()),

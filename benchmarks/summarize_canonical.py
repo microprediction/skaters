@@ -61,10 +61,26 @@ PAIRS = [m for m in os.environ.get("CANON_PAIRS", "").split(",") if m]
 # list (the models a page offers as reference), so the file grows with
 # len(PAIRS) * len(REFS) rather than len(PAIRS) squared. Unset: every pair.
 PAIR_REFS = {m for m in os.environ.get("CANON_PAIR_REFS", "").split(",") if m}
+# With CANON_PAIR_REFS set, a conformal wrapper ("<base>+roll|nexcp|aci|pid") is paired
+# only with its own base and with laplace: those are the comparisons it exists for.
+_WRAP_SUFFIXES = ("+roll", "+nexcp", "+aci", "+pid")
+
+
+def _wrapper_base(m):
+    for s in _WRAP_SUFFIXES:
+        if m.endswith(s):
+            return m[:-len(s)]
+    return None
 
 
 def _pair_wanted(a, b):
-    return not PAIR_REFS or a in PAIR_REFS or b in PAIR_REFS
+    if not PAIR_REFS:
+        return True
+    for w, other in ((a, b), (b, a)):
+        base = _wrapper_base(w)
+        if base is not None:
+            return other in (base, "laplace")
+    return a in PAIR_REFS or b in PAIR_REFS
 if BASELINE != "laplace":
     SUFFIX = f"{SUFFIX}_vs_{BASELINE}"
 # CANON_MIN_DISTINCT=n drops a series unless its scored outcomes take at least n
