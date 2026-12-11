@@ -158,9 +158,25 @@ def pooled(acc, method):
 PKG_ARMS = {"smooth-AutoMSARIMA": "pkg:smooth@.venv-smooth"}
 # where a model page's one Model card link does not name every variant's weights
 REPO_OVERRIDES = {"Moirai-1.1-R-small(native)": "Salesforce--moirai-1.1-R-small",
-                  "Moirai-1.0-R-small(native)": "Salesforce--moirai-1.0-R-small"}
+                  "Moirai-1.0-R-small(native)": "Salesforce--moirai-1.0-R-small",
+                  # further sizes: the model pages link one repo per family
+                  **{f"Chronos-3-{s}(q103)": f"amazon--chronos-3-{s}" for s in ("tiny", "mini", "small", "large")},
+                  **{f"Timestral-{s}(q21)": f"mistralai--Timestral-{s}" for s in ("5M", "28M", "123M")},
+                  **{f"Simons-{s}(wide)": f"abel-lab--Simons-{s}" for s in ("25M", "60M", "178M")},
+                  **{f"Toto2-{s}(wide)": f"Datadog--Toto-2.0-{s}" for s in ("4m", "22m", "313m", "1B")},
+                  "TimeH2O-v1-tiny(wide)": "h2oai--timeh2o-v1-tiny",
+                  "Yug(wide)": "birlaailabs--yug"}
+# Arms whose repo holds several models' weights: the bytes of the one file the arm
+# loads (Hugging Face file listing, pinned revisions in arm_adapters).
+FILE_BYTES = {"TS-ICL(q99)": (219150987, "tsicl-v1.ckpt"),
+              "TS-ICL-v2(q99)": (353545595, "tsicl-v2.ckpt"),
+              "Kumo-large-reg(q99)": (862909259, "large/regressor.pt"),
+              "Kumo-small-reg(q99)": (113968523, "small/regressor.pt")}
 NAME_OVERRIDES = {"smooth-AutoMSARIMA": "smooth MSARIMA", "Moirai-MoE-small(native)": "Moirai-MoE small",
-                  "Moirai-1.1-R-small(native)": "Moirai 1.1-R small", "Moirai-1.0-R-small(native)": "Moirai 1.0-R small"}
+                  "Moirai-1.1-R-small(native)": "Moirai 1.1-R small", "Moirai-1.0-R-small(native)": "Moirai 1.0-R small",
+                  "Chronos-3-tiny(q103)": "Chronos-3 (tiny)", "Chronos-3-mini(q103)": "Chronos-3 (mini)",
+                  "Chronos-3-small(q103)": "Chronos-3 (small)", "Chronos-3-large(q103)": "Chronos-3 (large)",
+                  "TS-ICL-v2(q99)": "TS-ICL v2", "Fit2Mix~lap": "Fit2Mix + laplace"}
 
 
 def _page_meta():
@@ -194,7 +210,11 @@ def auto_points(perf, acc, have):
         if a is None:
             print(f"[frontier3d] skip {arm}: no accuracy rows on {STRATA}")
             continue
-        if arm in PKG_ARMS:
+        if arm in FILE_BYTES:
+            mb = FILE_BYTES[arm][0] / 1e6
+            foot = f"the weight file the arm loads ({FILE_BYTES[arm][1]})"
+            group = "fm"
+        elif arm in PKG_ARMS:
             mb = package_bytes(PKG_ARMS[arm][4:]) / 1e6
             foot = f"the installed {PKG_ARMS[arm][4:].split('@')[0]} package, dependencies not counted"
             group = "classical"

@@ -1,12 +1,18 @@
 {
  "meta": {
-  "date": "2026-12-07",
+  "date": "2026-12-11",
   "strata": [
    "daily:econ",
    "weekly:econ",
    "monthly:econ"
   ],
-  "below_csp": [],
+  "below_csp": [
+   "Kairos",
+   "PatchTST-FM",
+   "Tabby",
+   "TimeSSM-2.5M",
+   "Yug"
+  ],
   "perf_meta": {
    "version": "0.16.0",
    "commit": "4fa186b",
@@ -308,14 +314,14 @@
     },
     "Yug(wide)": {
      "version": "0.17.0",
-     "commit": "53a8295",
+     "commit": "09e6c10",
      "python": "3.12.13",
      "machine": "Darwin arm64",
      "torch_threads": 1,
      "context": 256,
      "horizon": 12,
      "series": 64,
-     "date": "2026-12-07"
+     "date": "2026-12-11"
     },
     "CITRAS-FM(wide)": {
      "version": "0.17.0",
@@ -330,14 +336,14 @@
     },
     "Kairos-50m(wide)": {
      "version": "0.17.0",
-     "commit": "53a8295",
+     "commit": "09e6c10",
      "python": "3.12.13",
      "machine": "Darwin arm64",
      "torch_threads": 1,
      "context": 256,
      "horizon": 12,
      "series": 64,
-     "date": "2026-12-07"
+     "date": "2026-12-11"
     },
     "Tabby-Pretrain(q99)": {
      "version": "0.17.0",
@@ -415,6 +421,193 @@
      "horizon": 12,
      "series": 64,
      "date": "2026-12-07"
+    },
+    "Chronos-3-tiny(q103)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Chronos-3-mini(q103)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Chronos-3-small(q103)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Chronos-3-large(q103)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "TS-ICL-v2(q99)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Timestral-5M(q21)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Timestral-123M(q21)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "TimeH2O-v1-tiny(wide)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Toto2-4m(wide)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Toto2-22m(wide)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Toto2-1B(wide)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Simons-25M(wide)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Simons-178M(wide)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Kumo-small-reg(q99)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Fit2Mix~lap": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "Fit2Mix(point)": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
+    },
+    "laplace": {
+     "version": "0.17.0",
+     "commit": "09e6c10",
+     "python": "3.12.13",
+     "machine": "Darwin arm64",
+     "torch_threads": 1,
+     "context": 256,
+     "horizon": 12,
+     "series": 64,
+     "date": "2026-12-11"
     }
    }
   },
@@ -803,8 +996,8 @@
    "group": "fm",
    "method": "Kumo-large-reg(q99)",
    "ms": 677.7302084956318,
-   "mb": 1941.664794,
-   "footprint_how": "weight files as cached from the Hub",
+   "mb": 862.909259,
+   "footprint_how": "the weight file the arm loads (large/regressor.pt)",
    "med_dll": 0.0192,
    "q25": -0.1885,
    "q75": 0.2917,
@@ -856,7 +1049,7 @@
    "method": "TS-ICL(q99)",
    "ms": 26.246667024679482,
    "mb": 219.150987,
-   "footprint_how": "weight files as cached from the Hub",
+   "footprint_how": "the weight file the arm loads (tsicl-v1.ckpt)",
    "med_dll": -0.0097,
    "q25": -0.2811,
    "q75": 0.1654,
@@ -897,10 +1090,10 @@
    "mb": 29.488819,
    "footprint_how": "weight files as cached from the Hub",
    "med_dll": -0.0147,
-   "q25": -0.1898,
-   "q75": 0.143125,
-   "n_series": 10132,
-   "win_frac": 0.4607185155941571
+   "q25": -0.1895,
+   "q75": 0.1418,
+   "n_series": 10169,
+   "win_frac": 0.45982889172976693
   },
   {
    "name": "Toto 1.0",
@@ -909,11 +1102,11 @@
    "ms": 52.80725046759471,
    "mb": 605.239264,
    "footprint_how": "weight files as cached from the Hub",
-   "med_dll": -0.0045,
-   "q25": -0.1189,
-   "q75": 0.1755,
-   "n_series": 10125,
-   "win_frac": 0.48691358024691356
+   "med_dll": -0.005,
+   "q25": -0.1188,
+   "q75": 0.174,
+   "n_series": 10169,
+   "win_frac": 0.48539679417838527
   },
   {
    "name": "Moirai-MoE small",
@@ -922,11 +1115,11 @@
    "ms": 17.04681245610118,
    "mb": 468.76884,
    "footprint_how": "weight files as cached from the Hub",
-   "med_dll": -0.012,
-   "q25": -0.1544,
-   "q75": 0.091325,
-   "n_series": 3872,
-   "win_frac": 0.44989669421487605
+   "med_dll": -0.0092,
+   "q25": -0.1536,
+   "q75": 0.1402,
+   "n_series": 10169,
+   "win_frac": 0.4688759956731242
   },
   {
    "name": "Moirai 1.1-R small",
@@ -935,11 +1128,11 @@
    "ms": 226.33285447955132,
    "mb": 55.3202,
    "footprint_how": "weight files as cached from the Hub",
-   "med_dll": -0.10065,
-   "q25": -0.290875,
-   "q75": 0.00715,
-   "n_series": 3862,
-   "win_frac": 0.25996892801657173
+   "med_dll": -0.1025,
+   "q25": -0.3097,
+   "q75": 0.0191,
+   "n_series": 10169,
+   "win_frac": 0.2753466417543515
   },
   {
    "name": "Moirai 1.0-R small",
@@ -948,11 +1141,193 @@
    "ms": 227.78460453264415,
    "mb": 55.3202,
    "footprint_how": "weight files as cached from the Hub",
-   "med_dll": -0.2263,
-   "q25": -0.4605,
-   "q75": -0.0894,
-   "n_series": 3865,
-   "win_frac": 0.15161707632600258
+   "med_dll": -0.2311,
+   "q25": -0.4778,
+   "q75": -0.082,
+   "n_series": 10169,
+   "win_frac": 0.16835480381551776
+  },
+  {
+   "name": "Chronos-3 (tiny)",
+   "group": "fm",
+   "method": "Chronos-3-tiny(q103)",
+   "ms": 8.079875027760863,
+   "mb": 49.500804,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0082,
+   "q25": -0.1032,
+   "q75": 0.2152,
+   "n_series": 10169,
+   "win_frac": 0.5204051529157243
+  },
+  {
+   "name": "Chronos-3 (mini)",
+   "group": "fm",
+   "method": "Chronos-3-mini(q103)",
+   "ms": 16.16289548110217,
+   "mb": 92.882932,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0358,
+   "q25": -0.0594,
+   "q75": 0.2618,
+   "n_series": 10169,
+   "win_frac": 0.5960271413118301
+  },
+  {
+   "name": "Chronos-3 (small)",
+   "group": "fm",
+   "method": "Chronos-3-small(q103)",
+   "ms": 47.42631211411208,
+   "mb": 311.325628,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0444,
+   "q25": -0.0491,
+   "q75": 0.2926,
+   "n_series": 10169,
+   "win_frac": 0.6068443308093224
+  },
+  {
+   "name": "Chronos-3 (large)",
+   "group": "fm",
+   "method": "Chronos-3-large(q103)",
+   "ms": 332.03006302937865,
+   "mb": 3015.0533,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0736,
+   "q25": -0.0226,
+   "q75": 0.3466,
+   "n_series": 10169,
+   "win_frac": 0.676467695938637
+  },
+  {
+   "name": "TS-ICL v2",
+   "group": "fm",
+   "method": "TS-ICL-v2(q99)",
+   "ms": 27.486833045259118,
+   "mb": 353.545595,
+   "footprint_how": "the weight file the arm loads (tsicl-v2.ckpt)",
+   "med_dll": -0.0096,
+   "q25": -0.2769,
+   "q75": 0.1787,
+   "n_series": 10169,
+   "win_frac": 0.475759661716983
+  },
+  {
+   "name": "Timestral (5M, 21 levels)",
+   "group": "fm",
+   "method": "Timestral-5M(q21)",
+   "ms": 3.9598330622538924,
+   "mb": 20.84396,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0085,
+   "q25": -0.1777,
+   "q75": 0.1751,
+   "n_series": 10169,
+   "win_frac": 0.520503491002065
+  },
+  {
+   "name": "Timestral (123M, 21 levels)",
+   "group": "fm",
+   "method": "Timestral-123M(q21)",
+   "ms": 36.71618702355772,
+   "mb": 490.445904,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0416,
+   "q25": -0.0921,
+   "q75": 0.2556,
+   "n_series": 10169,
+   "win_frac": 0.6086144163634576
+  },
+  {
+   "name": "TimeH2O (5.8M, wide)",
+   "group": "fm",
+   "method": "TimeH2O-v1-tiny(wide)",
+   "ms": 3.541125566698611,
+   "mb": 23.316064,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": -0.0016,
+   "q25": -0.191,
+   "q75": 0.161,
+   "n_series": 10169,
+   "win_frac": 0.4945422362080834
+  },
+  {
+   "name": "Toto 2.0 (4m, wide)",
+   "group": "fm",
+   "method": "Toto2-4m(wide)",
+   "ms": 4.344104439951479,
+   "mb": 16.582848,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": -0.0065,
+   "q25": -0.2534,
+   "q75": 0.1427,
+   "n_series": 10169,
+   "win_frac": 0.4824466515881601
+  },
+  {
+   "name": "Toto 2.0 (22m, wide)",
+   "group": "fm",
+   "method": "Toto2-22m(wide)",
+   "ms": 9.184667025692761,
+   "mb": 87.669368,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0161,
+   "q25": -0.2003,
+   "q75": 0.1971,
+   "n_series": 10169,
+   "win_frac": 0.5348608516078277
+  },
+  {
+   "name": "Toto 2.0 (1B, wide)",
+   "group": "fm",
+   "method": "Toto2-1B(wide)",
+   "ms": 224.26389553584158,
+   "mb": 4164.1696,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0354,
+   "q25": -0.1478,
+   "q75": 0.2489,
+   "n_series": 10169,
+   "win_frac": 0.5778345953387747
+  },
+  {
+   "name": "Simons (25M, wide)",
+   "group": "fm",
+   "method": "Simons-25M(wide)",
+   "ms": 7.018916541710496,
+   "mb": 100.498032,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0168,
+   "q25": -0.2007,
+   "q75": 0.207,
+   "n_series": 10169,
+   "win_frac": 0.5435146032058216
+  },
+  {
+   "name": "Simons (178M, wide)",
+   "group": "fm",
+   "method": "Simons-178M(wide)",
+   "ms": 29.76418798789382,
+   "mb": 710.996944,
+   "footprint_how": "weight files as cached from the Hub",
+   "med_dll": 0.0217,
+   "q25": -0.1834,
+   "q75": 0.2193,
+   "n_series": 10169,
+   "win_frac": 0.5547251450486773
+  },
+  {
+   "name": "Kumo Tabular (small (28M), 99 levels)",
+   "group": "fm",
+   "method": "Kumo-small-reg(q99)",
+   "ms": 173.4922705218196,
+   "mb": 113.968523,
+   "footprint_how": "the weight file the arm loads (small/regressor.pt)",
+   "med_dll": -0.0145,
+   "q25": -0.2885,
+   "q75": 0.2211,
+   "n_series": 10169,
+   "win_frac": 0.4735962238174845
   }
  ]
 }

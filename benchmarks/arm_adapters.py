@@ -4509,6 +4509,8 @@ def make_registry(h=1):
         "TS-ICL-v2(q99)": lambda ch: tsicl_dists(ch, h, "q99", version=2),
         # Fit2Mix (point forecasts): laplace on its residual stream
         "Fit2Mix~lap": _resid_sandwich(fit2mix_point_dists, h),
+        # timing only: one Fit2Mix point forecast per call (~lap re-forecasts its warm-up)
+        "Fit2Mix(point)": lambda ch: fit2mix_point_dists(ch, h),
         # Kairos 50M, nine deciles, tight and wide
         "Kairos-50m":       lambda ch: kairos_dists(ch, h, "50m"),
         "Kairos-50m(wide)": lambda ch: kairos_dists(ch, h, "50m", recon=_wide_recon()),

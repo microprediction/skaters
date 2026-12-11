@@ -152,6 +152,7 @@ MODELS = {
     "TS-ICL(wide)": (".venv-tsicl", "C", {}),
     "TS-ICL-v2(q99)": (".venv-tsicl2", "C", {}),
     "Fit2Mix~lap":    (".venv-fit2mix", "C", {}),
+    "Fit2Mix(point)": (".venv-fit2mix", "C", {}),
     "Kairos-50m":       (".venv-kairos", "C", {}),
     "Kairos-50m(wide)": (".venv-kairos", "C", {}),
     "Timer-S1":       (".venv-timers1", "C", {}),
