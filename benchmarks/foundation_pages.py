@@ -208,8 +208,8 @@ MODELS = {
                            "bandwidth inflation to carry tails. Scored on all 21 levels, the "
                            "123M and 209M are ahead of Laplace at the median on weekly, "
                            "monthly and M4-hourly series, level on price, and a few "
-                           "hundredths behind on daily econ, with the same coverage as "
-                           "Laplace. On the nine deciles alone it reads like every other "
+                           "hundredths behind on daily econ, with coverage slightly below "
+                           "Laplace's (0.87 to 0.90 against 0.89 to 0.92). On the nine deciles alone it reads like every other "
                            "quantile model, about half a nat behind. Pretraining "
                            "contamination is unchecked.",
                       variants=[
@@ -249,7 +249,7 @@ MODELS = {
                          "post. On its native 21 levels it is within 0.1 nats of Laplace on "
                          "daily econ, level on price and weekly, and ahead on monthly and "
                          "M4-hourly, with coverage 0.89 to 0.91. The vendor's sign-flip "
-                         "averaging adds about 0.02 nats at twice the runtime. Pretraining "
+                         "averaging adds about 0.01 nats at twice the runtime. Pretraining "
                          "contamination is unchecked.",
                     variants=[
                         ("t0-gamma(q21)", "21 levels"),
@@ -452,7 +452,7 @@ MODELS = {
                                ("TinyCast(flip)", "tight, sign-flip averaging")]),
     # #355 batch (November 2026)
     "simons": dict(name="Simons", key="Simons-297M(wide)", tight_key="Simons-297M", vendor="Abel AI Lab",
-                   version="25M, 60M, 178M and 297M", license="Apache-2.0 code; permissive weights", arms=False,
+                   version="25M, 60M, 178M and 297M", license="Apache-2.0 code; OpenMDW-1.1 weights", arms=False,
                    blurb="Simons is Abel AI Lab's family of nine-decile forecasters (Hugging Face repos "
                          "29 October 2026, code released 11 November 2026 as simons 0.1.0), in four sizes "
                          "from 25M to 297M parameters.",
@@ -461,8 +461,9 @@ MODELS = {
                         "real data; the published list has no FRED, FRED-MD or M4, and carries Monash "
                         "copies. Its config (7 December 2026) states a knowledge cutoff of October 2026, "
                         "August 2026 for economics, finance and sales, so training data can overlap the "
-                        "last months of the weekly and daily test windows. The four sizes score within "
-                        "0.02 nats of each other on every stratum.",
+                        "last months of the weekly and daily test windows. The four sizes score close "
+                        "together; the largest gap is on M4-hourly, where the 25M trails the other three "
+                        "by about 0.05 nats.",
                    links=[
                         ("Model card (297M)", "https://huggingface.co/abel-lab/Simons-297M"),
                         ("Code", "https://github.com/Abel-ai-lab/Simons"),
@@ -492,7 +493,8 @@ MODELS = {
                         ("Model card", "https://huggingface.co/ContinuousIntelligence/ci-proto"),
                         ("Code", "https://github.com/continuousintelligence/ci"),
                     ],
-                    arch="Nine native deciles, xLSTM backbone adapted from TiRex-2. The tight arm "
+                    arch="Nine native deciles from a patch model with Mamba-3 blocks and multivariate "
+                         "attention, with components adapted from TiRex-2 and xLSTM. The tight arm "
                          "reconstructs the deciles with quantile_dist, the original study's reconstruction.",
                     variants=[
                         ("ci-proto(wide)", "167M, wide"),
@@ -542,8 +544,9 @@ MODELS = {
                           "forecaster: six gated S4D blocks emitting quantiles through cumulative softplus "
                           "widths.",
                     note="Run zero-shot on CPU with a fixed 128-length context from the TimeSSM package at a "
-                         "pinned commit and weights revision. It loses to laplace on every stratum by 0.4 to "
-                         "1.1 nats under either reconstruction; it is listed for completeness.",
+                         "pinned commit and weights revision. It loses to laplace on every stratum: by 0.4 to "
+                         "1.1 nats under the wide reconstruction and by 1.7 to 4.1 under the tight one. It is "
+                         "listed for completeness.",
                     links=[
                         ("Model card", "https://huggingface.co/IUseAMouse/timessm-2.5m"),
                         ("Code", "https://github.com/IUseAMouse/TimeSSM"),
@@ -561,7 +564,7 @@ MODELS = {
                        blurb="Granite PatchTST-FM r2 (weights 7 August 2026) is a patch transformer that emits "
                              "99 quantile levels. On GIFT-Eval it is the best open-weight entry (CRPS 0.467 "
                              "relative to seasonal naive).",
-                       note="Run zero-shot on CPU with a fixed 128-length context from granite-tsfm 0.3.9 at "
+                       note="Run zero-shot on CPU with a fixed 128-length context from granite-tsfm 0.3.12 at "
                             "pinned weights revision b125275. Pretraining: a GiftEvalPretrain subset, "
                             "KernelSynth, TSMixup outside GIFT-Eval's evaluation set, and CauKer; FRED and "
                             "M4 are not named.",
@@ -579,7 +582,7 @@ MODELS = {
                         "at pinned weights revision a17c92c. The card says series overlapping the evaluation "
                         "benchmarks were excluded; its real data come from GiftEvalPretrain and the Chronos "
                         "corpus, and FRED and M4 are not named.",
-                   links=[("Model card", "https://huggingface.co/Tafsut-FM/tafsut-univariate-base")],
+                   links=[("Model card", "https://huggingface.co/Tafsut-FM/tafsut-legacy")],
                    arch="Nine native deciles. The tight arm reconstructs them with quantile_dist.",
                    variants=[("Tafsut-base(wide)", "base, wide"), ("Tafsut-base", "base, tight")]),
     "tabby": dict(name="Tabby", key="Tabby-Pretrain(q99)", tight_key="Tabby-Pretrain(q99)", recon="native99",
@@ -662,8 +665,8 @@ MODELS = {
                  blurb="Kumo Tabular (September 2026) is a tabular in-context model, not a forecaster. "
                        "It is scored here by arranging each context window as a table of lagged changes, "
                        "and its regressor returns 999 quantiles per row.",
-                 note="Run zero-shot on CPU through structured-data-models 0.2.1, which loads weights tag "
-                      "v1.0.1 (commit 3c3e10b). The 128-change context becomes a table of eight lags, "
+                 note="Run zero-shot on CPU through structured-data-models 0.2.1 with the weights at "
+                      "commit 3c3e10b (tagged v1.0.1 when downloaded; the tag has since moved). The 128-change context becomes a table of eight lags, "
                       "refreshed every ten test steps, with four ensemble members. The classifier arms "
                       "repeat the TabFM decile-bin protocol. The Apple GPU path returned a different "
                       "median on the same block and is not used.",
