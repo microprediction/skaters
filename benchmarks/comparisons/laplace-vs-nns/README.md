@@ -21,6 +21,8 @@ The reported 2.7× point-MAE disadvantage of the fixed `nonlin` default on
 changes motivated the linear baseline. For a comparison that lets NNS
 select its regression method for each series at each step, see
 [using `NNS.ARMA.optim` across all four arms](../nns-vs-csp/optimizer.md).
+The [Python example with `ovvo-nns` 2.5.0](../nns-vs-csp/optimizer.md#python)
+shows how to call `nns_arma_optim` directly without an R runtime.
 The command and results below cover the fixed linear baseline.
 
 **Reproduce.**

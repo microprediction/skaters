@@ -24,6 +24,8 @@ at every refit. The latter automates period detection only. The reported
 motivated that choice. It leaves open how often validation would select
 each method for a particular series. For an adaptive NNS comparison across
 all four arms, [use `NNS.ARMA.optim` at each forecast origin](optimizer.md).
+The [Python example with `ovvo-nns` 2.5.0](optimizer.md#python)
+shows how to call `nns_arma_optim` directly without an R runtime.
 The tables below cover the fixed linear fits.
 
 **Versions.** `NNS` 13.0 vs `csp-forecaster` 0.1.4, harness at commit

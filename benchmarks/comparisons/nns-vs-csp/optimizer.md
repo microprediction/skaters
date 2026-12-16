@@ -43,9 +43,57 @@ to `NNS.seas` constrains a period search and serves a different purpose.
 | Monthly FRED | 12 |
 | M4 hourly | 24 |
 
+The published runs used R NNS 13.0. For a new comparison, run the linear
+control and optimizer in the same language with the same package version.
+The examples below illustrate the point-forecast step. The existing
+benchmark commands still use the R adapter.
+
+### Python
+
+[ovvo-nns 2.5.0](https://pypi.org/project/ovvo-nns/) lets the Python
+benchmark call `nns_arma_optim` directly, without starting R. Install it
+in the benchmark environment with Python 3.11 or newer.
+
+```bash
+python -m pip install "ovvo-nns==2.5.0"
+```
+
+The distribution is named `ovvo-nns` and the import is `nns`. Pass only the
+observed changes in `win` and the supplied period in `m`. For a separate
+automatic search, pass `m=None` to this helper.
+
+```python
+import numpy as np
+from nns import nns_arma_optim, nns_seas
+
+def nns_optim_step(win, m):
+    y = np.asarray(win, dtype=float)
+    k = int(0.8 * len(y))
+    periods = [m] if m is not None else nns_seas(y[:k], plot=False)["periods"]
+    fit = nns_arma_optim(
+        y, h=1, training_set=k, seasonal_factor=periods,
+        negative_values=True, lin_only=False, linear_approximation=True,
+        ncores=1, pred_int=None, print_trace=False, plot=False,
+    )
+    if len(fit["results"]) != 1 or not np.isfinite(fit["results"][0]):
+        raise ValueError("Expected one finite forecast")
+    return {
+        "point": float(fit["results"][0]), "method": fit["method"],
+        "periods": fit["periods"], "shrink": fit["shrink"],
+        "smooth": fit["nns.regress"],
+    }
+```
+
+Use `nns_optim_step(win, m)["point"]` for the next forecast. For the fixed
+linear control, use `nns_arma` from the same Python release with
+`method="lin"`, `h=1`, `seasonal_factor=m` and `negative_values=True`.
+[Version 2.5.0 targets R NNS 14.2](https://github.com/OVVO-Financial/NNS-python/blob/7cc124f28fa9f0d020697c8375c51d9035b7a74f/sync/nns_source.json).
+Label Python results separately from the historical R runs.
+
+### R
+
 The following example uses the [NNS 14.3.1 interface](https://github.com/OVVO-Financial/NNS/blob/90ee1b8a0f80be579512f151f53a5d12cfc9e6ba/R/ARMA_optim.R).
-It illustrates the point-forecast step for a future comparison. The published
-runs used NNS 13.0. Use the same pinned package version for both fits.
+Pass `m = NULL` to the helper for a separate automatic search.
 
 ```r
 # win contains only the changes observed through the current origin.
@@ -70,13 +118,15 @@ nns_optim_step <- function(win, m) {
 }
 ```
 
+### Scoring either implementation
+
 1. For the supplied-period comparison, pass the same `m` to both fits. For
-   a separate automatic search, pass `NULL` to the helper. Derive candidates
+   a separate automatic search, use `None` in Python or `NULL` in R. Derive candidates
    from the inner training block only. This search also changes the period
    policy, so label it separately from the fixed-period comparison.
 2. Call the helper during warm-up and scoring using the same rolling history
-   as the control. Use `$results[1L]` for the next point. The optimizer's
-   `$validation.forecast` and `$errors` describe its internal holdout.
+   as the control. Use the returned `point` for the next forecast. The
+   optimizer's validation forecasts and errors describe its internal holdout.
 3. Maintain a separate pool of realized one-step errors per method and series.
    Use the existing 120-step warm-up and at most 400 past errors. Build the
    quantiles around the point, score the distribution, then append the
