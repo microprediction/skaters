@@ -14,10 +14,17 @@ period. `laplace` is not in this ring.
 become a KDE-smoothed quantile grid. NNS.ARMA emits a point forecast; it gets
 this harness's standard treatment for point forecasters, a split-conformal
 band from a rolling pool of its own one-step errors (warmed before the scored
-window, no leakage). `method="lin"` for NNS (its `nonlin` default is 2.7×
-worse point-MAE on change-series); package defaults for CSP, with the
-paper-exact and pool-weight-0.7 variants shown. Rows live in the shared arm
-CSVs under `../laplace-vs-csp/`.
+window, no leakage). CSP uses package defaults, with the paper-exact and
+pool-weight-0.7 variants shown. Rows live in the shared arm CSVs under
+`../laplace-vs-csp/`.
+
+**Which NNS forecast?** Both `NNS-R` and `NNS-R-auto` fix `method="lin"`
+at every refit. The latter automates period detection only. The reported
+2.7× point-MAE disadvantage of the fixed `nonlin` default on changes
+motivated that choice. It leaves open how often validation would select
+each method for a particular series. For an adaptive NNS comparison across
+all four arms, [use `NNS.ARMA.optim` at each forecast origin](optimizer.md).
+The tables below cover the fixed linear fits.
 
 **Versions.** `NNS` 13.0 vs `csp-forecaster` 0.1.4, harness at commit
 `39624f8`. July 15–16, 2026.
@@ -34,9 +41,8 @@ excess over NNS):
 | monthly (N=248) | **75 / 73%** | **69 / 59%** | 45 / **79%** | CSP +5.7% |
 | M4-Hourly (N=414) | 32 / 38% | 34 / 26% | 19 / 49% | CSP −5.7% |
 
-Auto-detected periods change everything: `NNS-R-auto` loses to CSP defaults
-1–6 % on CRPS on every arm. Both methods' results are conditional on being
-handed the cycle.
+With automatic period detection and a fixed linear fit, `NNS-R-auto` wins
+on 1–6 % of series by CRPS against CSP defaults across the four arms.
 
 ## Reading
 
@@ -45,14 +51,13 @@ handed the cycle.
   regression degrades more gracefully where the cycle is weak) and monthly,
   the annual cycle (75/73 against CSP's defaults). CSP takes weekly (13.4 %
   median CRPS edge) and its hourly home turf (5.7 %), where its
-  phase-conditional widths and skew do work a point-plus-band predictive
-  cannot.
+  phase-conditional distribution beats the fixed linear forecast with
+  a residual band on the majority of series by CRPS.
 - **Configuration moves individual rounds, not the card.** CSP's
   pool-weight-0.7 is its best weapon against NNS on CRPS everywhere, at the
   cost of the density side; the paper-exact construction is strictly weaker
   than the package defaults against NNS on hourly data, consistent with the
   package's own benchmarking.
-- **Neither survives its own period detector.** NNS-R-auto loses to CSP
-  nearly everywhere, and CSP ships no detector at all (`m` is a required
-  input). Whatever these methods win, they win after being told the answer to
-  the hardest question.
+- **Period detection with a fixed linear fit.** `NNS-R-auto` loses to
+  supplied-period CSP on most series. CSP requires `m`, so this comparison
+  also changes the period information available to the two methods.

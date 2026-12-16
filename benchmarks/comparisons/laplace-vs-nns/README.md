@@ -12,12 +12,16 @@ lineage note in `../laplace-vs-csp/`), so it belongs in the ring.
 a split-conformal band: the shared quantile grid of a rolling pool (≤400) of
 its own one-step errors, warmed for 120 steps before the scored window
 (emitted before the realized error is appended — no leakage), scored through
-`grid_dist` like every quantile-emitting baseline. `method="lin"` (the
-`nonlin` default is 2.7× worse point-MAE on change-series), refit every step.
-Two methods: **NNS-R** is given the arm's season period (`BENCH_CSP_M`, the
-same knowledge the CSP opponent gets); **NNS-R-auto** uses the package's own
-period detection. Rows live in the shared arm CSVs under
-`../laplace-vs-csp/`.
+`grid_dist` like every quantile-emitting baseline. Both NNS variants refit
+with `method="lin"` at every step. **NNS-R** receives the arm's period
+(`BENCH_CSP_M`). **NNS-R-auto** detects the period but still fixes the
+regression method. Rows live in the shared arm CSVs under `../laplace-vs-csp/`.
+
+The reported 2.7× point-MAE disadvantage of the fixed `nonlin` default on
+changes motivated the linear baseline. For a comparison that lets NNS
+select its regression method for each series at each step, see
+[using `NNS.ARMA.optim` across all four arms](../nns-vs-csp/optimizer.md).
+The command and results below cover the fixed linear baseline.
 
 **Reproduce.**
 ```bash
@@ -47,9 +51,9 @@ STUDY_OPPS=NNS-R PYTHONPATH=src python benchmarks/comparisons/csp_arm_study.py m
   cycle) it beats CSP's defaults outright on both metrics — same-phase
   regression handles the annual cycle better than recency-weighted pools do.
   CSP keeps the hourly turf, where its phase-conditional widths matter.
-- **Period detection is its weak point.** `NNS-R-auto` loses 96–100 %
-  everywhere, including the strongly seasonal arm. The method's power is
-  conditional on being told the cycle.
+- **Period detection with a fixed linear fit.** `NNS-R-auto` loses to
+  `laplace` on at least 96 % of series by CRPS in each arm. The effect of
+  validation-based method selection remains untested.
 - **`laplace` holds every arm.** The `seasonal_anchor` candidates carry the
   same same-phase location idea inside the ensemble, with likelihood
   weighting deciding per series whether it applies, and the density race
