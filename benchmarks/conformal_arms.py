@@ -87,9 +87,8 @@ class _Levels:
             return LEVELS.copy()
         u = np.asarray(self.u[-CAL:])
         if self.method == "roll":
-            n = len(u)
-            # finite-sample split-conformal positions: tau (n+1)/n, clipped
-            return np.quantile(u, np.clip(LEVELS * (n + 1) / n, 0.0, 1.0))
+            # One-based ranks tau * (n + 1) are symmetric about the sample median.
+            return np.quantile(u, LEVELS, method="weibull")
         if self.method == "nexcp":
             age = np.arange(len(u))[::-1]
             return _weighted_quantile(u, RHO ** age, LEVELS)

@@ -27,6 +27,14 @@ def test_aci_long_run_coverage_holds_on_a_shifting_sequence():
     assert np.all(np.abs(hits / T - TAU) <= bound + 1e-12)
 
 
+def test_roll_preserves_symmetric_finite_sample_ranks():
+    lv = ca._Levels("roll")
+    for i in range(1, ca.CAL + 1):
+        lv.update(i / (ca.CAL + 1))
+    # At rank tau * (n + 1), interpolation on this grid gives tau itself.
+    np.testing.assert_allclose(lv.levels(), TAU, rtol=0, atol=1e-12)
+
+
 def test_roll_recovers_the_quantiles_of_a_miscalibrated_base():
     """Base N(0,1), data N(0,4): u = Phi(y) has a known law; roll's levels are its quantiles."""
     rng = np.random.default_rng(1)
