@@ -28,11 +28,13 @@ def test_aci_long_run_coverage_holds_on_a_shifting_sequence():
 
 
 def test_roll_preserves_symmetric_finite_sample_ranks():
-    lv = ca._Levels("roll")
-    for i in range(1, ca.CAL + 1):
-        lv.update(i / (ca.CAL + 1))
-    # At rank tau * (n + 1), interpolation on this grid gives tau itself.
-    np.testing.assert_allclose(lv.levels(), TAU, rtol=0, atol=1e-12)
+    for n in (1, 20, ca.CAL):
+        lv = ca._Levels("roll")
+        for i in range(n, 0, -1):
+            lv.update(i / (n + 1))
+        # Interpolation gives tau itself inside the grid, and the nearest endpoint outside.
+        expected = np.clip(TAU, 1 / (n + 1), n / (n + 1))
+        np.testing.assert_allclose(lv.levels(), expected, rtol=0, atol=1e-12)
 
 
 def test_roll_recovers_the_quantiles_of_a_miscalibrated_base():
