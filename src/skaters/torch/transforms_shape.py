@@ -180,8 +180,7 @@ class YeoJohnson(TorchTransform):
 
     @classmethod
     def _inv_pos(cls, t, g):
-        gf = abs(float(g.detach()))
-        if gf == 0.0 or (gf < 1e-3 and abs(float((g * t).detach())) < 1e-3):
+        if abs(float((g * t).detach())) < 1e-3:
             t_c = torch.clamp(t, max=350.0)
             u = g * t_c
             return torch.expm1(torch.clamp(t_c * cls._log1p_over_u(u), max=350.0))
@@ -190,8 +189,7 @@ class YeoJohnson(TorchTransform):
 
     @classmethod
     def _dinv_pos(cls, t, g):
-        gf = abs(float(g.detach()))
-        if gf == 0.0 or (gf < 1e-3 and abs(float((g * t).detach())) < 1e-3):
+        if abs(float((g * t).detach())) < 1e-3:
             t_c = torch.clamp(t, max=350.0)
             u = g * t_c
             arg = t_c * cls._log1p_over_u(u) - torch.log1p(u)

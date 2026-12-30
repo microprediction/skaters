@@ -165,3 +165,19 @@ def test_yeo_johnson_limit_overflow_guard_finite_grad():
         assert math.isfinite(float(y.detach())) and math.isfinite(float(dy.detach()))
         (y + dy).backward()
         assert tx.lmbda.grad is not None and math.isfinite(float(tx.lmbda.grad))
+
+
+@pytest.mark.parametrize("lam", [1e-3, 0.5, 1.0, 1.5])
+@pytest.mark.parametrize("t", [1e-12, 1e-9, 1e-6])
+def test_yeo_johnson_inverse_is_accurate_for_small_inputs(lam, t):
+    """The inverse series covers every lmbda once |g * t| is small, so tiny
+    inputs do not lose digits to 1 + g * t."""
+    from skaters.torch.transforms_shape import YeoJohnson
+
+    for yp, g in ((t, lam), (-t, 2.0 - lam)):
+        tx = YeoJohnson(lam)
+        a = math.log1p(g * t) / g
+        expect = math.copysign(math.expm1(a), yp)
+        assert math.isclose(float(tx._inv(torch.tensor(yp, dtype=torch.float64)).detach()), expect, rel_tol=1e-12)
+        assert math.isclose(float(tx._dinv(torch.tensor(yp, dtype=torch.float64)).detach()),
+                            math.exp(a - math.log1p(g * t)), rel_tol=1e-12)
